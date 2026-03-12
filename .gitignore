@@ -1,0 +1,24 @@
+# Dependency directories
+/vendor/
+/node_modules/
+
+# Environment & config files with secrets
+.env
+.env.*
+config/database.php
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# IDE files
+.vscode/
+.idea/
+*.swp
+
+# Logs
+*.log
+/logs/
+
+# XAMPP specific
+/tmp/
