@@ -80,6 +80,7 @@ try {
             office_id INT,
             division_id INT,
             position_id INT,
+            salary_step TINYINT NOT NULL DEFAULT 1,
             employment_status ENUM('active', 'resigned', 'retired', 'terminated') DEFAULT 'active',
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
@@ -158,7 +159,7 @@ try {
         "CREATE TABLE IF NOT EXISTS leave_applications (
             id INT AUTO_INCREMENT PRIMARY KEY,
             employee_id INT NOT NULL,
-            leave_type ENUM('vacation', 'sick', 'maternity', 'paternity', 'special_privilege', 'solo_parent', 'study', 'vawc', 'rehabilitation', 'special_leave_benefits_for_women', 'special_emergency', 'monetization', 'terminal') NOT NULL,
+            leave_type ENUM('vacation', 'mandatory_forced', 'sick', 'maternity', 'paternity', 'special_privilege', 'solo_parent', 'study', 'vawc', 'rehabilitation', 'special_leave_benefits_for_women', 'special_emergency', 'adoption', 'monetization', 'terminal') NOT NULL,
             specific_details TEXT, -- To distinguish 'within ph' vs 'abroad' or 'in hospital' vs 'out patient'
             start_date DATE NOT NULL,
             end_date DATE NOT NULL,
@@ -245,6 +246,17 @@ try {
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
             FOREIGN KEY (employee_id) REFERENCES employees(id) ON DELETE CASCADE
+        )",
+
+        "CREATE TABLE IF NOT EXISTS salary_schedules (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            year INT NOT NULL,
+            salary_grade INT NOT NULL,
+            step TINYINT NOT NULL,
+            basic_salary DECIMAL(12,2) NULL,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            UNIQUE KEY uniq_salary_schedule (year, salary_grade, step)
         )",
 
         "CREATE TABLE IF NOT EXISTS service_record (

@@ -128,9 +128,6 @@
                         <i class="fa-solid fa-print"></i>
                     </a>
                     <button data-modal-target="assignEmployeeModal-'.$emp->id.'" data-modal-toggle="assignEmployeeModal-'.$emp->id.'" class="text-primary-600 hover:text-primary-900 dark:text-primary-400 dark:hover:text-primary-300" title="Assign Structure"><i class="fa-solid fa-sitemap"></i></button>
-                    <a href="'.url('service-records?employee_id='.(int)$emp->id).'" class="text-yellow-600 hover:text-yellow-900 dark:text-yellow-400 dark:hover:text-yellow-300" title="Service Record">
-                        <i class="fa-solid fa-clock-rotate-left"></i>
-                    </a>
                     <button data-modal-target="deleteEmployeeModal-'.$emp->id.'" data-modal-toggle="deleteEmployeeModal-'.$emp->id.'" class="text-red-600 hover:text-red-900 dark:text-red-400 dark:hover:text-red-300" title="Deactivate"><i class="fa-solid fa-ban"></i></button>
                 </div>
             ';
@@ -174,6 +171,10 @@
                             <label class="block mb-2 text-sm font-medium text-gray-900 dark:text-white">Position</label>
                             <select name="position_id" class="w-full p-2.5 bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-primary-500 focus:border-primary-500 dark:bg-gray-700 dark:border-gray-600 dark:text-white" required>'.$positionOptions.'</select>
                         </div>
+                        <div>
+                            <label class="block mb-2 text-sm font-medium text-gray-900 dark:text-white">Salary Step</label>
+                            <input type="number" name="salary_step" min="1" max="8" value="'.(int)($emp->salary_step ?? 1).'" class="w-full p-2.5 bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-primary-500 focus:border-primary-500 dark:bg-gray-700 dark:border-gray-600 dark:text-white" required>
+                        </div>
                         <button type="submit" class="w-full text-white bg-primary-700 hover:bg-primary-800 font-medium rounded-lg text-sm px-5 py-2.5">Save Assignment</button>
                     </form>
                 '
@@ -212,9 +213,7 @@
 <!-- Global PDS Summary Modal -->
 <div id="pdsSummaryModal" tabindex="-1" aria-hidden="true" class="fixed top-0 left-0 right-0 z-[60] hidden w-full p-4 overflow-x-hidden overflow-y-auto h-[calc(100%-1rem)] max-h-full">
     <div class="relative w-full max-w-4xl max-h-full">
-        <!-- Modal content -->
         <div class="relative bg-white rounded-xl shadow dark:bg-gray-800 border border-gray-100 dark:border-gray-700">
-            <!-- Modal header -->
             <div class="flex items-center justify-between p-4 border-b rounded-t dark:border-gray-600">
                 <h3 class="text-xl font-bold text-gray-900 dark:text-white">
                     Personal Data Sheet Summary
@@ -226,7 +225,6 @@
                     <span class="sr-only">Close modal</span>
                 </button>
             </div>
-            <!-- Modal body -->
             <div class="p-6 space-y-6" id="pdsSummaryContent">
                 <div class="flex justify-center py-10">
                     <div class="flex items-center space-x-2 text-gray-500 dark:text-gray-400">
@@ -239,8 +237,6 @@
     </div>
 </div>
 
-
-
 <!-- Render Generated Modals -->
 <?= $employeeModals ?? '' ?>
 
@@ -252,65 +248,55 @@ document.addEventListener('DOMContentLoaded', function () {
     let flowbiteModal = null;
 
     if (pdsModal && pdsContent) {
-        // Initialize Flowbite Modal instance once if available
         if (window.Modal) {
             flowbiteModal = new Modal(pdsModal, {
                 backdrop: 'dynamic',
-                closable: true,
-                onHide: () => {
-                    // Optional: clear content on hide to ensure fresh load next time
-                    // pdsContent.innerHTML = '...'; 
-                }
+                closable: true
             });
         }
 
-        // We use event delegation for the eye buttons
         document.body.addEventListener('click', async function(e) {
             const btn = e.target.closest('[data-modal-target^="viewPdsModal-"]');
-            if (btn) {
-                e.preventDefault();
-                const empId = btn.getAttribute('data-modal-target').replace('viewPdsModal-', '');
-                
-                // Show loading state
-                pdsContent.innerHTML = `
-                    <div class="flex justify-center py-20">
-                        <div class="flex flex-col items-center space-y-4">
-                            <i class="fa-solid fa-spinner fa-spin text-4xl text-primary-600"></i>
-                            <span class="text-gray-500 dark:text-gray-400 font-medium tracking-wide">Fetching detailed records...</span>
-                        </div>
-                    </div>
-                `;
-                
-                // Toggle Modal
-                if (flowbiteModal) {
-                    flowbiteModal.show();
-                } else {
-                    pdsModal.classList.remove('hidden');
-                    pdsModal.classList.add('flex');
-                }
+            if (!btn) return;
 
-                try {
-                    const res = await fetch(`<?= url('employees/pds-summary/') ?>${empId}`);
-                    if (!res.ok) throw new Error('Failed to fetch');
-                    const html = await res.text();
-                    pdsContent.innerHTML = html;
-                    
-                    // Re-initialize any custom scripts in the loaded HTML (like tabs)
-                    const scripts = pdsContent.querySelectorAll('script');
-                    scripts.forEach(oldScript => {
-                        const newScript = document.createElement('script');
-                        Array.from(oldScript.attributes).forEach(attr => newScript.setAttribute(attr.name, attr.value));
-                        newScript.appendChild(document.createTextNode(oldScript.innerHTML));
-                        oldScript.parentNode.replaceChild(newScript, oldScript);
-                    });
-                } catch (err) {
-                    pdsContent.innerHTML = `<div class="p-4 text-red-600 text-center">Error loading summary. Please try again.</div>`;
-                    console.error(err);
-                }
+            e.preventDefault();
+            const empId = btn.getAttribute('data-modal-target').replace('viewPdsModal-', '');
+
+            pdsContent.innerHTML = `
+                <div class="flex justify-center py-20">
+                    <div class="flex flex-col items-center space-y-4">
+                        <i class="fa-solid fa-spinner fa-spin text-4xl text-primary-600"></i>
+                        <span class="text-gray-500 dark:text-gray-400 font-medium tracking-wide">Fetching detailed records...</span>
+                    </div>
+                </div>
+            `;
+
+            if (flowbiteModal) {
+                flowbiteModal.show();
+            } else {
+                pdsModal.classList.remove('hidden');
+                pdsModal.classList.add('flex');
+            }
+
+            try {
+                const res = await fetch(`<?= url('employees/pds-summary/') ?>${empId}`);
+                if (!res.ok) throw new Error('Failed to fetch');
+                const html = await res.text();
+                pdsContent.innerHTML = html;
+
+                const scripts = pdsContent.querySelectorAll('script');
+                scripts.forEach(oldScript => {
+                    const newScript = document.createElement('script');
+                    Array.from(oldScript.attributes).forEach(attr => newScript.setAttribute(attr.name, attr.value));
+                    newScript.appendChild(document.createTextNode(oldScript.innerHTML));
+                    oldScript.parentNode.replaceChild(newScript, oldScript);
+                });
+            } catch (err) {
+                pdsContent.innerHTML = `<div class="p-4 text-red-600 text-center">Error loading summary. Please try again.</div>`;
+                console.error(err);
             }
         });
 
-        // Close logic
         const closeBtns = pdsModal.querySelectorAll('[data-modal-hide="pdsSummaryModal"]');
         closeBtns.forEach(btn => {
             btn.onclick = (e) => {
@@ -349,36 +335,4 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 });
-
-async function startPdsEdit(empId) {
-    const pdsContent = document.getElementById('pdsSummaryContent');
-    if (!pdsContent) return;
-    
-    pdsContent.innerHTML = `
-        <div class="flex justify-center py-20">
-            <div class="flex flex-col items-center space-y-4">
-                <i class="fa-solid fa-spinner fa-spin text-4xl text-primary-600"></i>
-                <span class="text-gray-500 dark:text-gray-400 font-medium tracking-wide">Loading Edit Form...</span>
-            </div>
-        </div>
-    `;
-    
-    try {
-        const res = await fetch(`<?= url('employees/edit/') ?>${empId}?ajax=true`);
-        if (!res.ok) throw new Error('Failed to load edit form');
-        const html = await res.text();
-        pdsContent.innerHTML = html;
-        
-        const scripts = pdsContent.querySelectorAll('script');
-        scripts.forEach(oldScript => {
-            const newScript = document.createElement('script');
-            Array.from(oldScript.attributes).forEach(attr => newScript.setAttribute(attr.name, attr.value));
-            newScript.appendChild(document.createTextNode(oldScript.innerHTML));
-            if (oldScript.parentNode) oldScript.parentNode.replaceChild(newScript, oldScript);
-        });
-    } catch (err) {
-        pdsContent.innerHTML = `<div class="p-4 text-red-600 text-center">Error loading form. Please try again.</div>`;
-        console.error(err);
-    }
-}
 </script>

@@ -31,6 +31,58 @@ class Employee {
         return $this->db->resultSet();
     }
 
+    public function searchActive($term, $limit = 25) {
+        $term = trim((string)$term);
+        if ($term === '') {
+            return [];
+        }
+
+        $limit = (int)$limit;
+        if ($limit < 1) {
+            $limit = 25;
+        }
+
+        $like = '%' . $term . '%';
+        $sql = "
+            SELECT e.*, 
+                   u.email,
+                   o.office_name,
+                   d.division_name,
+                   p.position_title, p.salary_grade, p.employment_type,
+                   pds.first_name, pds.surname, pds.middle_name, pds.status as pds_status
+            FROM employees e
+            JOIN users u ON e.user_id = u.id
+            LEFT JOIN offices o ON e.office_id = o.id
+            LEFT JOIN divisions d ON e.division_id = d.id
+            LEFT JOIN positions p ON e.position_id = p.id
+            LEFT JOIN personal_data_sheet pds ON e.id = pds.employee_id
+            WHERE e.employment_status = 'active'
+              AND (
+                    e.employee_no LIKE :term
+                 OR COALESCE(pds.first_name, '') LIKE :term
+                 OR COALESCE(pds.surname, '') LIKE :term
+                 OR CONCAT(COALESCE(pds.first_name, ''), ' ', COALESCE(pds.surname, '')) LIKE :term
+                 OR CONCAT(COALESCE(pds.surname, ''), ' ', COALESCE(pds.first_name, '')) LIKE :term
+              )
+            ORDER BY
+                CASE
+                    WHEN e.employee_no = :exact_term THEN 0
+                    WHEN CONCAT(COALESCE(pds.surname, ''), ' ', COALESCE(pds.first_name, '')) LIKE :prefix_term THEN 1
+                    WHEN CONCAT(COALESCE(pds.first_name, ''), ' ', COALESCE(pds.surname, '')) LIKE :prefix_term THEN 2
+                    ELSE 3
+                END,
+                pds.surname ASC,
+                pds.first_name ASC,
+                e.employee_no ASC
+            LIMIT {$limit}
+        ";
+        $this->db->query($sql);
+        $this->db->bind(':term', $like);
+        $this->db->bind(':exact_term', $term);
+        $this->db->bind(':prefix_term', $term . '%');
+        return $this->db->resultSet();
+    }
+
     public function findAllActiveByOfficeIds($officeIds) {
         if (empty($officeIds)) {
             return [];

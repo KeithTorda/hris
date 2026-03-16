@@ -112,6 +112,10 @@ while (count($membershipRowsForPrint) < 7) {
     $membershipRowsForPrint[] = null;
 }
 
+$renderPage2 = true;
+$renderPage3 = true;
+$renderPage4 = true;
+
 $citizenshipType = $trueCitizenship->citizenship_type ?? '';
 $dualAcquiredBy = $trueCitizenship->dual_citizenship_acquired_by ?? '';
 $dualCountry = $trueCitizenship->dual_citizenship_country ?? '';
@@ -158,7 +162,7 @@ foreach ($trueEducationRows as $eduRow) {
     <style>
         @page {
             size: 8.5in 13in; /* Exact long bond paper dimensions */
-            margin: 0.15in;
+            margin: 0;
         }
         body {
             font-family: Arial, "Helvetica Neue", Helvetica, sans-serif;
@@ -168,28 +172,96 @@ foreach ($trueEducationRows as $eduRow) {
             padding: 0;
         }
         .pds-page {
+            display: block;
             width: 8.5in;
             height: 13in;
             background-color: white;
-            margin: 0.2in auto;
+            margin: 0.1in auto;
             box-shadow: 0 0 10px rgba(0,0,0,0.1);
             position: relative;
             box-sizing: border-box;
-            padding: 10px;
+            padding: 15px 30px;
             page-break-after: always;
             border: 1px solid #ddd;
             overflow: hidden; /* Prevent visual spilling out of page bounds on screen */
+            page-break-inside: avoid;
+            break-inside: avoid-page;
+        }
+        .pds-page:last-of-type {
+            page-break-after: auto;
+        }
+        @media screen {
+            body {
+                padding: 0.25in 0;
+            }
+            .pds-page {
+                border-radius: 8px;
+                margin: 0.28in auto;
+                box-shadow: 0 10px 28px rgba(15, 23, 42, 0.12);
+            }
+            .pds-page + .pds-page {
+                margin-top: 0.55in;
+            }
+            .pds-page + .pds-page::before {
+                content: "Next PDS Page";
+                position: absolute;
+                top: -0.32in;
+                left: 50%;
+                transform: translateX(-50%);
+                padding: 4px 12px;
+                border-radius: 999px;
+                border: 1px solid #cbd5e1;
+                background: #f8fafc;
+                color: #475569;
+                font-size: 7pt;
+                font-weight: bold;
+                letter-spacing: 0.08em;
+                text-transform: uppercase;
+            }
         }
         @media print {
-            body { background: none; }
-            .pds-page { 
-                margin: 0; 
+            html, body {
+                width: auto;
+                height: auto;
+                margin: 0;
                 padding: 0;
+                background: white;
+            }
+            body {
+                padding: 0;
+            }
+            .pds-page { 
+                display: block;
+                position: relative;
+                float: none;
+                clear: both;
+                width: 8.5in;
+                height: 13in;
+                margin: 0;
+                padding: 0.15in;
                 box-shadow: none; 
                 border: none;
-                width: 100%;
-                height: 100%;
                 overflow: hidden;
+                box-sizing: border-box;
+                page-break-after: always;
+                break-after: page;
+                page-break-inside: avoid;
+                break-inside: avoid-page;
+            }
+            .pds-page + .pds-page {
+                page-break-before: always;
+                break-before: page;
+            }
+            .pds-page:last-of-type {
+                page-break-after: auto;
+                break-after: auto;
+            }
+            .pds-page::before {
+                display: none !important;
+            }
+            table, tr, td {
+                page-break-inside: avoid;
+                break-inside: avoid-page;
             }
             .no-print { display: none; }
         }
@@ -226,7 +298,9 @@ foreach ($trueEducationRows as $eduRow) {
         }
         .label-cell {
             background-color: #eaeaea !important;
-            font-size: 7.5pt;
+            font-size: 8.5pt;
+            padding: 2px 4px;
+            vertical-align: middle;
             font-weight: normal;
             width: 16%; /* Switched to percentage to prevent strict sum locking */
             -webkit-print-color-adjust: exact;
@@ -234,7 +308,9 @@ foreach ($trueEducationRows as $eduRow) {
         .data-cell {
             background-color: white;
             font-weight: bold;
-            font-size: 8.5pt;
+            font-size: 10.5pt;
+            padding: 3px 8px;
+            vertical-align: middle;
         }
         .num-col { width: 4%; border-right: none; font-size: 7pt; font-weight: bold; text-align: center; }
         .label-col { width: 16%; border-left: none; }
@@ -252,7 +328,7 @@ foreach ($trueEducationRows as $eduRow) {
 
         /* Helpers for checkboxes */
         .checkbox-container { display: flex; align-items: center; gap: 5px; margin-right: 10px; }
-        .checkbox-box { width: 10px; height: 10px; border: 1px solid black; display: flex; align-items: center; justify-content: center; font-size: 8pt; font-weight: bold;}
+        .checkbox-box { width: 14px; height: 14px; border: 1px solid black; display: flex; align-items: center; justify-content: center; font-size: 10pt; font-weight: bold;}
     </style>
 </head>
 <body>
@@ -272,6 +348,96 @@ foreach ($trueEducationRows as $eduRow) {
     
     <div style="font-size: 7pt; padding: 2px 0;">Print legibly. Tick appropriate boxes [ ] and use separate sheet if necessary. Indicate N/A if not applicable. DO NOT ABBREVIATE.</div>
     <?php
+        $page1FamilyRowHeight = 26;
+        $page1EducationRowHeight = 28;
+        $stripLocalityTokens = static function (string $text, array $tokens): string {
+            $clean = $text;
+            $expandedTokens = [];
+            foreach ($tokens as $token) {
+                $token = trim((string)$token);
+                if ($token === '') {
+                    continue;
+                }
+                $expandedTokens[] = $token;
+                $simplified = trim((string)preg_replace('/\s*\([^)]*\)/', '', $token));
+                if ($simplified !== '' && strcasecmp($simplified, $token) !== 0) {
+                    $expandedTokens[] = $simplified;
+                }
+            }
+
+            usort($expandedTokens, static function ($a, $b) {
+                return strlen((string)$b) <=> strlen((string)$a);
+            });
+
+            foreach (array_values(array_unique($expandedTokens)) as $token) {
+                $clean = preg_replace('/\b' . preg_quote((string)$token, '/') . '\b/i', ' ', $clean);
+            }
+
+            $clean = preg_replace('/\s*,\s*/', ', ', $clean);
+            $clean = preg_replace('/\s+/', ' ', $clean);
+            return trim((string)$clean, " ,");
+        };
+
+        $splitLegacyAddress = static function ($value, array $localityTokens = []) use ($stripLocalityTokens): array {
+            $text = trim((string)($value ?? ''));
+            if ($text === '') {
+                return ['', '', ''];
+            }
+
+            $text = $stripLocalityTokens($text, $localityTokens);
+            if ($text === '') {
+                return ['', '', ''];
+            }
+
+            $parts = array_values(array_filter(array_map('trim', explode(',', $text)), static function ($part) {
+                return $part !== '';
+            }));
+
+            if (count($parts) === 1) {
+                return [
+                    '',
+                    $parts[0],
+                    '',
+                ];
+            }
+
+            return [
+                $parts[0] ?? '',
+                $parts[1] ?? '',
+                implode(', ', array_slice($parts, 2)),
+            ];
+        };
+
+        [$legacyResHouseBlock, $legacyResStreet, $legacyResSubdivision] = $splitLegacyAddress(
+            $pds->residential_address ?? null,
+            [
+                $resAddress->barangay ?? null,
+                $pds->res_barangay ?? null,
+                $resAddress->city_municipality ?? null,
+                $pds->res_municipality ?? null,
+                $resAddress->province ?? null,
+                $pds->res_province ?? null,
+            ]
+        );
+        [$legacyPermHouseBlock, $legacyPermStreet, $legacyPermSubdivision] = $splitLegacyAddress(
+            $pds->permanent_address ?? null,
+            [
+                $permAddress->barangay ?? null,
+                $pds->perm_barangay ?? null,
+                $permAddress->city_municipality ?? null,
+                $pds->perm_municipality ?? null,
+                $permAddress->province ?? null,
+                $pds->perm_province ?? null,
+            ]
+        );
+
+        $resHouseBlockDisplay = $trueOrLegacy($resAddress->house_block_lot_no ?? null, $legacyResHouseBlock);
+        $resStreetDisplay = $trueOrLegacy($resAddress->street ?? null, $legacyResStreet);
+        $resSubdivisionDisplay = $trueOrLegacy($resAddress->subdivision_village ?? null, $legacyResSubdivision);
+        $permHouseBlockDisplay = $trueOrLegacy($permAddress->house_block_lot_no ?? null, $legacyPermHouseBlock);
+        $permStreetDisplay = $trueOrLegacy($permAddress->street ?? null, $legacyPermStreet);
+        $permSubdivisionDisplay = $trueOrLegacy($permAddress->subdivision_village ?? null, $legacyPermSubdivision);
+
         $resSpecificParts = array_filter([
             trim((string)($resAddress->house_block_lot_no ?? '')),
             trim((string)($resAddress->street ?? '')),
@@ -281,7 +447,9 @@ foreach ($trueEducationRows as $eduRow) {
         });
         $resSpecific = !empty($resSpecificParts)
             ? implode(', ', $resSpecificParts)
-            : $trueOrLegacy($pds->residential_address ?? null);
+            : trim(implode(', ', array_filter([$legacyResHouseBlock, $legacyResStreet, $legacyResSubdivision], static function ($part) {
+                return trim((string)$part) !== '';
+            })));
 
         $permSpecificParts = array_filter([
             trim((string)($permAddress->house_block_lot_no ?? '')),
@@ -292,7 +460,9 @@ foreach ($trueEducationRows as $eduRow) {
         });
         $permSpecific = !empty($permSpecificParts)
             ? implode(', ', $permSpecificParts)
-            : $trueOrLegacy($pds->permanent_address ?? null);
+            : trim(implode(', ', array_filter([$legacyPermHouseBlock, $legacyPermStreet, $legacyPermSubdivision], static function ($part) {
+                return trim((string)$part) !== '';
+            })));
         $resLocality = implode(', ', array_filter([
             $trueOrLegacy($resAddress->barangay ?? null, $pds->res_barangay ?? null),
             $trueOrLegacy($resAddress->city_municipality ?? null, $pds->res_municipality ?? null),
@@ -359,7 +529,7 @@ foreach ($trueEducationRows as $eduRow) {
         </tr>
         <tr>
             <td class="num-col">5.</td>
-            <td class="label-col label-cell">SEX</td>
+            <td class="label-col label-cell">SEX AT BIRTH</td>
             <td colspan="3" class="data-cell">
                 <div style="display: flex; gap: 20px;">
                     <div class="checkbox-container"><div class="checkbox-box"><?= (($pds->sex ?? '') === 'Male') ? '&#10003;' : '' ?></div> Male</div>
@@ -376,12 +546,37 @@ foreach ($trueEducationRows as $eduRow) {
                     <div class="checkbox-container"><div class="checkbox-box"><?= (($pds->civil_status ?? '') === 'Married') ? '&#10003;' : '' ?></div> Married</div>
                     <div class="checkbox-container"><div class="checkbox-box"><?= (($pds->civil_status ?? '') === 'Widowed') ? '&#10003;' : '' ?></div> Widowed</div>
                     <div class="checkbox-container"><div class="checkbox-box"><?= (($pds->civil_status ?? '') === 'Separated') ? '&#10003;' : '' ?></div> Separated</div>
+                    <div class="checkbox-container" style="grid-column: span 2;"><div class="checkbox-box"><?= (($pds->civil_status ?? '') === 'Other/s') ? '&#10003;' : '' ?></div> Other/s:</div>
                 </div>
             </td>
             <td colspan="2" class="label-cell">17. RESIDENTIAL ADDRESS</td>
-            <td colspan="5" class="data-cell" style="font-size: 7.5pt;">
-                <?= $toUpper($resSpecific) ?><br>
-                <?= $toUpper($resLocality) ?>
+            <td colspan="5" class="data-cell" style="font-size: 6.5pt; padding:0;">
+                <table style="width:100%; border-collapse:collapse; table-layout:fixed;">
+                    <tr>
+                        <td style="border:0; border-bottom:1px solid black; text-align:center; font-style:italic; font-size:5.5pt; padding:1px 2px;">House/Block/Lot No.</td>
+                        <td style="border:0; border-left:1px solid black; border-bottom:1px solid black; text-align:center; font-style:italic; font-size:5.5pt; padding:1px 2px;">Street</td>
+                    </tr>
+                    <tr>
+                        <td style="border:0; border-bottom:1px solid black; padding:4px 4px; height:18px; font-size:7.2pt; line-height:1.15; word-break:break-word; vertical-align:middle;"><?= $toUpper($resHouseBlockDisplay) ?></td>
+                        <td style="border:0; border-left:1px solid black; border-bottom:1px solid black; padding:4px 4px; height:18px; font-size:7.2pt; line-height:1.15; word-break:break-word; vertical-align:middle;"><?= $toUpper($resStreetDisplay) ?></td>
+                    </tr>
+                    <tr>
+                        <td style="border:0; border-bottom:1px solid black; text-align:center; font-style:italic; font-size:5.5pt; padding:1px 2px;">Subdivision/Village</td>
+                        <td style="border:0; border-left:1px solid black; border-bottom:1px solid black; text-align:center; font-style:italic; font-size:5.5pt; padding:1px 2px;">Barangay</td>
+                    </tr>
+                    <tr>
+                        <td style="border:0; border-bottom:1px solid black; padding:4px 4px; height:18px; font-size:7.2pt; line-height:1.15; word-break:break-word; vertical-align:middle;"><?= $toUpper($resSubdivisionDisplay) ?></td>
+                        <td style="border:0; border-left:1px solid black; border-bottom:1px solid black; padding:4px 4px; height:18px; font-size:7.2pt; line-height:1.15; word-break:break-word; vertical-align:middle;"><?= $toUpper($trueOrLegacy($resAddress->barangay ?? null, $pds->res_barangay ?? null)) ?></td>
+                    </tr>
+                    <tr>
+                        <td style="border:0; text-align:center; font-style:italic; font-size:5.5pt; padding:1px 2px;">City/Municipality</td>
+                        <td style="border:0; border-left:1px solid black; text-align:center; font-style:italic; font-size:5.5pt; padding:1px 2px;">Province</td>
+                    </tr>
+                    <tr>
+                        <td style="border:0; padding:3px 4px; min-height:14px; font-size:7pt; line-height:1.1; word-break:break-word;"><?= $toUpper($trueOrLegacy($resAddress->city_municipality ?? null, $pds->res_municipality ?? null)) ?></td>
+                        <td style="border:0; border-left:1px solid black; padding:3px 4px; min-height:14px; font-size:7pt; line-height:1.1; word-break:break-word;"><?= $toUpper($trueOrLegacy($resAddress->province ?? null, $pds->res_province ?? null)) ?></td>
+                    </tr>
+                </table>
             </td>
         </tr>
         <tr>
@@ -403,14 +598,38 @@ foreach ($trueEducationRows as $eduRow) {
             <td class="label-col label-cell">BLOOD TYPE</td>
             <td colspan="3" class="data-cell"><?= $toUpper($pds->blood_type ?? '') ?></td>
             <td colspan="2" class="label-cell">18. PERMANENT ADDRESS</td>
-            <td colspan="5" class="data-cell" style="font-size: 7.5pt;">
-                <?= $toUpper($permSpecific) ?><br>
-                <?= $toUpper($permLocality) ?>
+            <td colspan="5" class="data-cell" style="font-size: 6.5pt; padding:0;">
+                <table style="width:100%; border-collapse:collapse; table-layout:fixed;">
+                    <tr>
+                        <td style="border:0; border-bottom:1px solid black; text-align:center; font-style:italic; font-size:5.5pt; padding:1px 2px;">House/Block/Lot No.</td>
+                        <td style="border:0; border-left:1px solid black; border-bottom:1px solid black; text-align:center; font-style:italic; font-size:5.5pt; padding:1px 2px;">Street</td>
+                    </tr>
+                    <tr>
+                        <td style="border:0; border-bottom:1px solid black; padding:4px 4px; height:18px; font-size:7.2pt; line-height:1.15; word-break:break-word; vertical-align:middle;"><?= $toUpper($permHouseBlockDisplay) ?></td>
+                        <td style="border:0; border-left:1px solid black; border-bottom:1px solid black; padding:4px 4px; height:18px; font-size:7.2pt; line-height:1.15; word-break:break-word; vertical-align:middle;"><?= $toUpper($permStreetDisplay) ?></td>
+                    </tr>
+                    <tr>
+                        <td style="border:0; border-bottom:1px solid black; text-align:center; font-style:italic; font-size:5.5pt; padding:1px 2px;">Subdivision/Village</td>
+                        <td style="border:0; border-left:1px solid black; border-bottom:1px solid black; text-align:center; font-style:italic; font-size:5.5pt; padding:1px 2px;">Barangay</td>
+                    </tr>
+                    <tr>
+                        <td style="border:0; border-bottom:1px solid black; padding:4px 4px; height:18px; font-size:7.2pt; line-height:1.15; word-break:break-word; vertical-align:middle;"><?= $toUpper($permSubdivisionDisplay) ?></td>
+                        <td style="border:0; border-left:1px solid black; border-bottom:1px solid black; padding:4px 4px; height:18px; font-size:7.2pt; line-height:1.15; word-break:break-word; vertical-align:middle;"><?= $toUpper($trueOrLegacy($permAddress->barangay ?? null, $pds->perm_barangay ?? null)) ?></td>
+                    </tr>
+                    <tr>
+                        <td style="border:0; text-align:center; font-style:italic; font-size:5.5pt; padding:1px 2px;">City/Municipality</td>
+                        <td style="border:0; border-left:1px solid black; text-align:center; font-style:italic; font-size:5.5pt; padding:1px 2px;">Province</td>
+                    </tr>
+                    <tr>
+                        <td style="border:0; padding:3px 4px; min-height:14px; font-size:7pt; line-height:1.1; word-break:break-word;"><?= $toUpper($trueOrLegacy($permAddress->city_municipality ?? null, $pds->perm_municipality ?? null)) ?></td>
+                        <td style="border:0; border-left:1px solid black; padding:3px 4px; min-height:14px; font-size:7pt; line-height:1.1; word-break:break-word;"><?= $toUpper($trueOrLegacy($permAddress->province ?? null, $pds->perm_province ?? null)) ?></td>
+                    </tr>
+                </table>
             </td>
         </tr>
         <tr>
             <td class="num-col">10.</td>
-            <td class="label-col label-cell">GSIS ID NO.</td>
+            <td class="label-col label-cell">UMID ID NO.</td>
             <td colspan="3" class="data-cell"><?= $pds->gsis ?? '' ?></td>
             <td colspan="2" class="label-cell"></td>
             <td colspan="5" class="data-cell"></td>
@@ -447,102 +666,98 @@ foreach ($trueEducationRows as $eduRow) {
             <td class="num-col">15.</td>
             <td class="label-col label-cell">AGENCY EMPLOYEE NO.</td>
             <td colspan="3" class="data-cell"><?= $pds->agency_employee_no ?? '' ?></td>
-            <td colspan="7" style="border:none;"></td>
+            <td colspan="7"></td>
         </tr>
 
         <!-- II. FAMILY BACKGROUND -->
         <tr>
             <td colspan="12" class="section-header">II. FAMILY BACKGROUND</td>
         </tr>
-        <tr>
+        <tr style="height: <?= $page1FamilyRowHeight ?>px;">
             <td class="num-col">22.</td>
             <td class="label-col label-cell">SPOUSE'S SURNAME</td>
             <td colspan="5" class="data-cell"><?= $toUpper($trueOrLegacy($trueSpouse->spouse_surname ?? null, $pds->spouse_surname ?? null, 'N/A')) ?></td>
-            <td colspan="3" class="label-cell" style="font-size: 6pt;">23. NAME of CHILDREN (Write full name and list all)</td>
+            <td colspan="3" class="label-cell" style="font-size: 6pt;">23. NAME OF CHILDREN (Write full name and list all)</td>
             <td colspan="2" class="label-cell" style="font-size: 6pt;">DATE OF BIRTH (dd/mm/yyyy)</td>
         </tr>
-        <tr>
+        <tr style="height: <?= $page1FamilyRowHeight ?>px;">
             <td class="num-col"></td>
             <td class="label-col label-cell">FIRST NAME</td>
             <td colspan="3" class="data-cell"><?= $toUpper($trueOrLegacy($trueSpouse->spouse_first_name ?? null, $pds->spouse_first_name ?? null)) ?></td>
-            <td colspan="2" class="label-cell" style="font-size: 6pt;">NAME EXTENSION (JR., SR) <br> <span style="font-size: 7.5pt; font-weight: bold;"><?= $toUpper($trueOrLegacy($trueSpouse->spouse_name_extension ?? null, $pds->spouse_extension ?? null)) ?></span></td>
+            <td colspan="2" class="label-cell" style="font-size: 6pt;">NAME EXTENSION (JR., SR)<br><span style="font-size: 7.5pt; font-weight: bold;"><?= $toUpper($trueOrLegacy($trueSpouse->spouse_name_extension ?? null, $pds->spouse_extension ?? null)) ?></span></td>
             <td colspan="3" class="data-cell" rowspan="4" style="padding:0;">
-                <div style="height: 100px; overflow:hidden;">
+                <div style="height: 104px; overflow:hidden;">
                     <?php foreach ($childRowsForPrint as $child): ?>
-                        <div style="min-height: 24px; border-bottom: 1px solid #ddd; padding: 2px 4px;"><?= $toUpper($child->child_full_name ?? '') ?></div>
+                        <div style="min-height: 25px; border-bottom: 1px solid black; padding: 2px 4px;"><?= $toUpper($child->child_full_name ?? '') ?></div>
                     <?php endforeach; ?>
                 </div>
             </td>
             <td colspan="2" class="data-cell" rowspan="4" style="padding:0;">
-                <div style="height: 100px; overflow:hidden;">
+                <div style="height: 104px; overflow:hidden;">
                     <?php foreach ($childRowsForPrint as $child): ?>
-                        <div style="min-height: 24px; border-bottom: 1px solid #ddd; padding: 2px 4px;"><?= $toDmy($child->child_date_of_birth ?? '') ?></div>
+                        <div style="min-height: 25px; border-bottom: 1px solid black; padding: 2px 4px;"><?= $toDmy($child->child_date_of_birth ?? '') ?></div>
                     <?php endforeach; ?>
                 </div>
             </td>
         </tr>
-        <tr>
+        <tr style="height: <?= $page1FamilyRowHeight ?>px;">
             <td class="num-col"></td>
             <td class="label-col label-cell">MIDDLE NAME</td>
             <td colspan="5" class="data-cell"><?= $toUpper($trueOrLegacy($trueSpouse->spouse_middle_name ?? null, $pds->spouse_middle_name ?? null)) ?></td>
         </tr>
-        <tr>
+        <tr style="height: <?= $page1FamilyRowHeight ?>px;">
             <td class="num-col"></td>
             <td class="label-col label-cell">OCCUPATION</td>
             <td colspan="5" class="data-cell"><?= $toUpper($trueSpouse->spouse_occupation ?? '') ?></td>
         </tr>
-        <tr>
+        <tr style="height: <?= $page1FamilyRowHeight ?>px;">
             <td class="num-col"></td>
             <td class="label-col label-cell">EMPLOYER/BUSINESS NAME</td>
             <td colspan="5" class="data-cell"><?= $toUpper($trueSpouse->spouse_employer_business_name ?? '') ?></td>
         </tr>
-        <tr>
+        <tr style="height: <?= $page1FamilyRowHeight ?>px;">
             <td class="num-col"></td>
             <td class="label-col label-cell">BUSINESS ADDRESS</td>
             <td colspan="5" class="data-cell"><?= $toUpper($trueSpouse->spouse_business_address ?? '') ?></td>
-            <td colspan="5" style="border:none; text-align:right; font-size:6pt; color:red; font-style:italic;">(Continue on separate sheet if necessary)</td>
+            <td colspan="5" style="text-align:right; font-size:6pt; color:red; font-style:italic;">(Continue on separate sheet if necessary)</td>
         </tr>
-        <tr>
+        <tr style="height: <?= $page1FamilyRowHeight ?>px;">
             <td class="num-col"></td>
             <td class="label-col label-cell">TELEPHONE NO.</td>
             <td colspan="5" class="data-cell"><?= $toUpper($trueSpouse->spouse_telephone_no ?? '') ?></td>
-            <td colspan="5" style="border:none;"></td>
+            <td colspan="5"></td>
         </tr>
-        <tr>
+        <tr style="height: <?= $page1FamilyRowHeight ?>px;">
             <td class="num-col">24.</td>
             <td class="label-col label-cell">FATHER'S SURNAME</td>
             <td colspan="10" class="data-cell"><?= $toUpper($trueOrLegacy($trueFather->father_surname ?? null, $pds->father_surname ?? null)) ?></td>
         </tr>
-        <tr>
+        <tr style="height: <?= $page1FamilyRowHeight ?>px;">
             <td class="num-col"></td>
             <td class="label-col label-cell">FIRST NAME</td>
             <td colspan="7" class="data-cell"><?= $toUpper($trueOrLegacy($trueFather->father_first_name ?? null, $pds->father_first_name ?? null)) ?></td>
-            <td colspan="3" class="label-cell" style="font-size: 6pt;">NAME EXTENSION (JR., SR) <br> <span style="font-size: 7.5pt; font-weight: bold;"><?= $toUpper($trueFather->father_name_extension ?? '') ?></span></td>
+            <td colspan="3" class="label-cell" style="font-size: 6pt;">NAME EXTENSION (JR., SR)<br><span style="font-size: 7.5pt; font-weight: bold;"><?= $toUpper($trueFather->father_name_extension ?? '') ?></span></td>
         </tr>
-        <tr>
+        <tr style="height: <?= $page1FamilyRowHeight ?>px;">
             <td class="num-col"></td>
             <td class="label-col label-cell">MIDDLE NAME</td>
             <td colspan="10" class="data-cell"><?= $toUpper($trueOrLegacy($trueFather->father_middle_name ?? null, $pds->father_middle_name ?? null)) ?></td>
         </tr>
-        <tr>
+        <tr style="height: <?= $page1FamilyRowHeight ?>px;">
             <td class="num-col">25.</td>
-            <td class="label-col label-cell" style="font-size:6pt;">MOTHER'S MAIDEN NAME</td>
-            <td colspan="10" class="data-cell"></td>
-        </tr>
-        <tr>
-            <td class="num-col"></td>
-            <td class="label-col label-cell">SURNAME</td>
+            <td class="label-cell" style="font-size:6.5pt;">MOTHER'S MAIDEN NAME<br><span style="font-size:6pt; font-style:normal;">SURNAME</span></td>
             <td colspan="10" class="data-cell"><?= $toUpper($trueOrLegacy($trueMother->mother_maiden_surname ?? null, $pds->mother_maiden_name ?? null)) ?></td>
         </tr>
-        <tr>
+        <tr style="height: <?= $page1FamilyRowHeight ?>px;">
             <td class="num-col"></td>
             <td class="label-col label-cell">FIRST NAME</td>
             <td colspan="10" class="data-cell"><?= $toUpper($trueOrLegacy($trueMother->mother_maiden_first_name ?? null, $pds->mother_first_name ?? null)) ?></td>
         </tr>
-        <tr>
+        <tr style="height: <?= $page1FamilyRowHeight ?>px;">
             <td class="num-col"></td>
             <td class="label-col label-cell">MIDDLE NAME</td>
-            <td colspan="10" class="data-cell"><?= $toUpper($trueOrLegacy($trueMother->mother_maiden_middle_name ?? null, $pds->mother_middle_name ?? null)) ?></td>
+            <td colspan="5" class="data-cell"><?= $toUpper($trueOrLegacy($trueMother->mother_maiden_middle_name ?? null, $pds->mother_middle_name ?? null)) ?></td>
+            <td colspan="5" style="text-align:right; font-size:6pt; color:red; font-style:italic; vertical-align: bottom;">(Continue on separate sheet if necessary)</td>
         </tr>
 
         <!-- III. EDUCATIONAL BACKGROUND -->
@@ -569,7 +784,7 @@ foreach ($trueEducationRows as $eduRow) {
             $eduCollege = $educationByLevel['College'] ?? null;
         ?>
         <!-- Elementary -->
-        <tr>
+        <tr style="height: <?= $page1EducationRowHeight ?>px;">
             <td class="num-col"></td>
             <td class="label-cell" style="font-size: 7pt;">ELEMENTARY</td>
             <td colspan="3" class="data-cell"><?= $toUpper($trueOrLegacy($eduElem->school_name ?? null, $pds->elem_school_name ?? null)) ?></td>
@@ -581,7 +796,7 @@ foreach ($trueEducationRows as $eduRow) {
             <td class="data-cell"><?= $toUpper($eduElem->scholarship_honors ?? '') ?></td>
         </tr>
         <!-- Secondary -->
-        <tr>
+        <tr style="height: <?= $page1EducationRowHeight ?>px;">
             <td class="num-col"></td>
             <td class="label-cell" style="font-size: 7pt;">SECONDARY</td>
             <td colspan="3" class="data-cell"><?= $toUpper($trueOrLegacy($eduSecondary->school_name ?? null, $pds->sec_school_name ?? null)) ?></td>
@@ -592,8 +807,20 @@ foreach ($trueEducationRows as $eduRow) {
             <td class="data-cell"><?= $toUpper($trueOrLegacy($eduSecondary->year_graduated ?? null, $pds->sec_year_graduated ?? null)) ?></td>
             <td class="data-cell"><?= $toUpper($eduSecondary->scholarship_honors ?? '') ?></td>
         </tr>
+        <!-- Vocational -->
+        <tr style="height: <?= $page1EducationRowHeight ?>px;">
+            <td class="num-col"></td>
+            <td class="label-cell" style="font-size: 7pt;">VOCATIONAL / TRADE COURSE</td>
+            <td colspan="3" class="data-cell"></td>
+            <td colspan="2" class="data-cell"></td>
+            <td class="data-cell"></td>
+            <td class="data-cell"></td>
+            <td class="data-cell"></td>
+            <td class="data-cell"></td>
+            <td class="data-cell"></td>
+        </tr>
         <!-- College -->
-        <tr>
+        <tr style="height: <?= $page1EducationRowHeight ?>px;">
             <td class="num-col"></td>
             <td class="label-cell" style="font-size: 7pt;">COLLEGE</td>
             <td colspan="3" class="data-cell"><?= $toUpper($trueOrLegacy($eduCollege->school_name ?? null, $pds->coll_school_name ?? null)) ?></td>
@@ -604,13 +831,25 @@ foreach ($trueEducationRows as $eduRow) {
             <td class="data-cell"><?= $toUpper($trueOrLegacy($eduCollege->year_graduated ?? null, $pds->coll_year_graduated ?? null)) ?></td>
             <td class="data-cell"><?= $toUpper($eduCollege->scholarship_honors ?? '') ?></td>
         </tr>
+        <!-- Graduate Studies -->
+        <tr style="height: <?= $page1EducationRowHeight ?>px;">
+            <td class="num-col"></td>
+            <td class="label-cell" style="font-size: 7pt;">GRADUATE STUDIES</td>
+            <td colspan="3" class="data-cell"></td>
+            <td colspan="2" class="data-cell"></td>
+            <td class="data-cell"></td>
+            <td class="data-cell"></td>
+            <td class="data-cell"></td>
+            <td class="data-cell"></td>
+            <td class="data-cell"></td>
+        </tr>
     </table>
     
-    <div style="border: 1px solid black; border-top:none; display:flex; height: 30px; align-items:center;">
-        <div class="label-cell" style="width: 1.25in; height:100%; display:flex; align-items:center; justify-content:center; border-right:1px solid black;">SIGNATURE</div>
+    <div style="border: 1px solid black; border-top:none; display:flex; height: 38px; align-items:stretch;">
+        <div class="label-cell" style="width: 1.5in; display:flex; align-items:center; justify-content:center; border-right:1px solid black; font-size: 8pt;">SIGNATURE</div>
         <div style="flex:1; border-right:1px solid black;"></div>
-        <div class="label-cell" style="width: 0.8in; height:100%; display:flex; align-items:center; justify-content:center; border-right:1px solid black;">DATE</div>
-        <div style="width: 1.5in;"></div>
+        <div class="label-cell" style="width: 1.1in; display:flex; align-items:center; justify-content:center; border-right:1px solid black; font-size: 8pt;">DATE</div>
+        <div style="width: 2.2in; display:flex; align-items:center; justify-content:center; font-weight:bold; font-size:10.5pt;"><?= date('d F Y') ?></div>
     </div>
     <div style="text-align:right; font-size:6pt; margin-top:2px;">CS FORM 212 (Revised 2017), Page 1 of 4</div>
 </div>
@@ -618,82 +857,88 @@ foreach ($trueEducationRows as $eduRow) {
 <!-- ========================================================================================= -->
 <!-- PAGE 2: CIVIL SERVICE ELIGIBILITY, WORK EXPERIENCE -->
 <!-- ========================================================================================= -->
+<?php if ($renderPage2): ?>
 <div class="pds-page">
     <table>
         <tr>
-            <td colspan="12" class="section-header">IV. CIVIL SERVICE ELIGIBILITY</td>
+            <td colspan="13" class="section-header">IV. CIVIL SERVICE ELIGIBILITY</td>
         </tr>
         <tr style="font-size: 6.5pt; text-align:center;" class="label-cell">
             <td class="num-col" rowspan="2">27.</td>
-            <td colspan="3" rowspan="2">CAREER SERVICE/ RA 1080 (BOARD/ BAR) UNDER SPECIAL LAWS/ CES/ CSEE BARANGAY ELIGIBILITY / DRIVER'S LICENSE</td>
+            <td colspan="4" rowspan="2">CS/ CSE/ CAREER SERVICE/ RA 1080 (BOARD/ BAR) UNDER SPECIAL LAWS/ CATEGORY II/ IV/ ELIGIBILITY AND ELIGIBILITIES FOR UNIFORMED PERSONNEL</td>
             <td rowspan="2">RATING <br>(If Applicable)</td>
-            <td rowspan="2">DATE OF EXAMINATION / CONFERMENT</td>
-            <td colspan="4" rowspan="2">PLACE OF EXAMINATION / CONFERMENT</td>
+            <td colspan="2" rowspan="2">DATE OF EXAMINATION / CONFERMENT</td>
+            <td colspan="3" rowspan="2">PLACE OF EXAMINATION / CONFERMENT</td>
             <td colspan="2">LICENSE (if applicable)</td>
         </tr>
         <tr style="font-size: 6pt; text-align:center;" class="label-cell">
             <td>NUMBER</td>
-            <td>Date of Validity</td>
+            <td>Valid Until</td>
         </tr>
         <?php for($i=0; $i<7; $i++): $cs = $civilRows[$i] ?? null; ?>
-        <tr style="height: 25px;">
+        <tr style="height: 34px;">
             <td class="num-col"></td>
-            <td colspan="3" class="data-cell"><?= $toUpper($trueOrLegacy($cs->career_service ?? null, $cs->career_service_eligibility ?? null)) ?></td>
+            <td colspan="4" class="data-cell"><?= $toUpper($trueOrLegacy($cs->career_service ?? null, $cs->career_service_eligibility ?? null)) ?></td>
             <td class="data-cell" style="text-align:center;"><?= $cs->rating ?? '' ?></td>
-            <td class="data-cell" style="text-align:center;"><?= $toDmy($trueOrLegacy($cs->date_exam ?? null, $cs->date_of_examination ?? null, $cs->date_of_examination_conferment ?? null)) ?></td>
-            <td colspan="4" class="data-cell"><?= $toUpper($trueOrLegacy($cs->place_exam ?? null, $cs->place_of_examination ?? null, $cs->place_of_examination_conferment ?? null)) ?></td>
+            <td colspan="2" class="data-cell" style="text-align:center;"><?= $toDmy($trueOrLegacy($cs->date_exam ?? null, $cs->date_of_examination ?? null, $cs->date_of_examination_conferment ?? null)) ?></td>
+            <td colspan="3" class="data-cell"><?= $toUpper($trueOrLegacy($cs->place_exam ?? null, $cs->place_of_examination ?? null, $cs->place_of_examination_conferment ?? null)) ?></td>
             <td class="data-cell"><?= $cs->license_number ?? '' ?></td>
             <td class="data-cell"><?= $toDmy($trueOrLegacy($cs->license_date_validity ?? null, $cs->license_date ?? null, $cs->license_valid_until ?? null)) ?></td>
         </tr>
         <?php endfor; ?>
+
         <tr>
-            <td colspan="12" style="border:none; text-align:right; font-size:6pt; color:red; font-style:italic;">(Continue on separate sheet if necessary)</td>
-        </tr>
-        
-        <tr>
-            <td colspan="12" class="section-header">V. WORK EXPERIENCE</td>
+            <td colspan="13" class="section-header">V. WORK EXPERIENCE<br><span style="font-size:6pt; font-style:italic; font-weight:normal; text-transform:none;">(Include private employment. Start from your recent work) Description of duties should be indicated in the attached Work Experience Sheet.</span></td>
         </tr>
         <tr style="font-size: 6.5pt; text-align:center;" class="label-cell">
             <td class="num-col" rowspan="2">28.</td>
             <td colspan="2">INCLUSIVE DATES (dd/mm/yyyy)</td>
-            <td colspan="4" rowspan="2">POSITION TITLE <br>(Write in full/Do not abbreviate)</td>
-            <td colspan="3" rowspan="2">DEPARTMENT / AGENCY / OFFICE / COMPANY <br>(Write in full/Do not abbreviate)</td>
-            <td rowspan="2">MONTHLY SALARY</td>
-            <td rowspan="2" style="font-size:5.5pt;">SALARY/ JOB/ PAY GRADE (if applicable)& STEP  (Format "00-0")/ INCREMENT</td>
+            <td colspan="4" rowspan="2">TITLE<br><span style="font-size:6pt; font-weight:normal; text-transform:none;">(Write in full/Do not abbreviate)</span></td>
+            <td colspan="4" rowspan="2">DEPARTMENT / AGENCY / OFFICE / COMPANY<br><span style="font-size:6pt; font-weight:normal; text-transform:none;">(Write in full/Do not abbreviate)</span></td>
             <td rowspan="2">STATUS OF APPOINTMENT</td>
-            <td rowspan="2">GOV'T SERVICE <br>(Y/ N)</td>
+            <td rowspan="2">(Y/ N)</td>
         </tr>
         <tr style="font-size: 6pt; text-align:center;" class="label-cell">
             <td>From</td>
             <td>To</td>
         </tr>
-        <?php for($i=0; $i<20; $i++): $we = $workRows[$i] ?? null; ?>
-        <tr style="height: 20px;">
+        <?php for($i=0; $i<28; $i++): $we = $workRows[$i] ?? null; ?>
+        <tr style="height: 24px;">
             <td class="num-col"></td>
             <td class="data-cell" style="font-size:7pt;"><?= $toDmy($trueOrLegacy($we->date_from ?? null, $we->inclusive_date_from ?? null)) ?></td>
             <td class="data-cell" style="font-size:7pt;"><?= $dateOrText($trueOrLegacy($we->date_to ?? null, $we->inclusive_date_to_date ?? null), $we->inclusive_date_to_text ?? null) ?></td>
             <td colspan="4" class="data-cell" style="font-size:7pt;"><?= $toUpper($we->position_title ?? '') ?></td>
-            <td colspan="3" class="data-cell" style="font-size:7pt;"><?= $toUpper($trueOrLegacy($we->department_agency ?? null, $we->department_agency_office_company ?? null)) ?></td>
-            <td class="data-cell" style="text-align:center;"><?= $we->monthly_salary ?? '' ?></td>
-            <td class="data-cell" style="text-align:center;"><?= $we->salary_grade ?? '' ?></td>
+            <td colspan="4" class="data-cell" style="font-size:7pt;"><?= $toUpper($trueOrLegacy($we->department_agency ?? null, $we->department_agency_office_company ?? null)) ?></td>
             <td class="data-cell" style="text-align:center; font-size:6.5pt;"><?= $toUpper($we->appointment_status ?? '') ?></td>
             <td class="data-cell" style="text-align:center;"><?= $toUpper($trueOrLegacy($we->gov_service ?? null, $we->govt_service ?? null)) ?></td>
         </tr>
         <?php endfor; ?>
+        <tr>
+            <td colspan="13" style="text-align:center; font-size:6pt; color:red; font-style:italic; padding-top:2px; padding-bottom:2px;">(Continue on separate sheet if necessary)</td>
+        </tr>
     </table>
-    <div style="border: 1px solid black; border-top:none; display:flex; height: 30px; align-items:center;">
-        <div class="label-cell" style="width: 1.25in; height:100%; display:flex; align-items:center; justify-content:center; border-right:1px solid black;">SIGNATURE</div>
-        <div style="flex:1; border-right:1px solid black;"></div>
-        <div class="label-cell" style="width: 0.8in; height:100%; display:flex; align-items:center; justify-content:center; border-right:1px solid black;">DATE</div>
-        <div style="width: 1.5in;"></div>
+    <div style="border: 1px solid black; border-top:none; display:flex; height: 38px; align-items:stretch;">
+        <div class="label-cell" style="width: 1.5in; display:flex; align-items:center; justify-content:center; border-right:1px solid black; font-size: 8pt;">SIGNATURE</div>
+        <div style="flex:1; border-right:1px solid black; text-align:center; color:red; font-size:6pt; display:flex; align-items:center; justify-content:center;">(wet signature/e-signature/digital certificate)</div>
+        <div class="label-cell" style="width: 1.2in; display:flex; align-items:center; justify-content:center; border-right:1px solid black; font-size: 8pt;">DATE</div>
+        <div style="width: 2.2in; display:flex; align-items:center; justify-content:center; font-weight:bold; font-size:10.5pt;"><?= date('d F Y') ?></div>
     </div>
-    <div style="text-align:right; font-size:6pt; margin-top:2px;">CS FORM 212 (Revised 2017), Page 2 of 4</div>
+    <div style="text-align:right; font-size:6pt; margin-top:2px; font-weight: bold; font-style: italic;">CS FORM 212 (Revised 2017), Page 2 of 4</div>
 </div>
+<?php endif; ?>
 
 <!-- ========================================================================================= -->
 <!-- PAGE 3: VOLUNTARY WORK, LEARNING & DEVELOPMENT, OTHER INFO -->
 <!-- ========================================================================================= -->
+<?php if ($renderPage3): ?>
 <div class="pds-page">
+    <?php
+        // Balance the upper and middle sections so the horizontal grid
+        // looks closer to the official page layout.
+        $voluntaryWorkRowHeight = 29;
+        $learningRowHeight = 18;
+        $otherInfoRowHeight = 19;
+    ?>
     <table>
         <tr>
             <td colspan="12" class="section-header">VI. VOLUNTARY WORK OR INVOLVEMENT IN CIVIC / NON-GOVERNMENT / PEOPLE / VOLUNTARY ORGANIZATION/S</td>
@@ -710,7 +955,7 @@ foreach ($trueEducationRows as $eduRow) {
             <td>To</td>
         </tr>
         <?php for($i=0; $i<7; $i++): $vw = $volRows[$i] ?? null; ?>
-        <tr style="height: 25px;">
+        <tr style="height: <?= $voluntaryWorkRowHeight ?>px;">
             <td class="num-col"></td>
             <td colspan="4" class="data-cell"><?= $toUpper($trueOrLegacy($vw->organization_name ?? null, $vw->org_name_address ?? null)) ?></td>
             <td class="data-cell"><?= $toDmy($trueOrLegacy($vw->date_from ?? null, $vw->inclusive_date_from ?? null)) ?></td>
@@ -735,8 +980,8 @@ foreach ($trueEducationRows as $eduRow) {
             <td>From</td>
             <td>To</td>
         </tr>
-        <?php for($i=0; $i<15; $i++): $ld = $learningRows[$i] ?? null; ?>
-        <tr style="height: 20px;">
+        <?php for($i=0; $i<30; $i++): $ld = $learningRows[$i] ?? null; ?>
+        <tr style="height: <?= $learningRowHeight ?>px;">
             <td class="num-col"></td>
             <td colspan="4" class="data-cell" style="font-size:7pt;"><?= $toUpper($trueOrLegacy($ld->title ?? null, $ld->training_title ?? null)) ?></td>
             <td class="data-cell"><?= $toDmy($trueOrLegacy($ld->date_from ?? null, $ld->inclusive_date_from ?? null)) ?></td>
@@ -759,7 +1004,7 @@ foreach ($trueEducationRows as $eduRow) {
             <td colspan="2">MEMBERSHIP IN ASSOCIATION/ORGANIZATION <br>(Write in full)</td>
         </tr>
         <?php for($i=0; $i<7; $i++): $skill = $skillRowsForPrint[$i] ?? null; $dist = $distinctionRowsForPrint[$i] ?? null; $membership = $membershipRowsForPrint[$i] ?? null; ?>
-        <tr style="height: 20px;">
+        <tr style="height: <?= $otherInfoRowHeight ?>px;">
             <td class="num-col"></td>
             <td colspan="3" class="data-cell"><?= $toUpper($skill->special_skill_hobby ?? '') ?></td>
             <td class="num-col"></td>
@@ -769,18 +1014,20 @@ foreach ($trueEducationRows as $eduRow) {
         </tr>
         <?php endfor; ?>
     </table>
-    <div style="border: 1px solid black; border-top:none; display:flex; height: 30px; align-items:center;">
-        <div class="label-cell" style="width: 1.25in; height:100%; display:flex; align-items:center; justify-content:center; border-right:1px solid black;">SIGNATURE</div>
+    <div style="border: 1px solid black; border-top:none; display:flex; height: 38px; align-items:stretch;">
+        <div class="label-cell" style="width: 1.5in; display:flex; align-items:center; justify-content:center; border-right:1px solid black; font-size: 8pt;">SIGNATURE</div>
         <div style="flex:1; border-right:1px solid black;"></div>
-        <div class="label-cell" style="width: 0.8in; height:100%; display:flex; align-items:center; justify-content:center; border-right:1px solid black;">DATE</div>
-        <div style="width: 1.5in;"></div>
+        <div class="label-cell" style="width: 1.1in; display:flex; align-items:center; justify-content:center; border-right:1px solid black; font-size: 8pt;">DATE</div>
+        <div style="width: 2.2in; display:flex; align-items:center; justify-content:center; font-weight:bold; font-size:10.5pt;"><?= date('d F Y') ?></div>
     </div>
-    <div style="text-align:right; font-size:6pt; margin-top:2px;">CS FORM 212 (Revised 2017), Page 3 of 4</div>
+    <div style="text-align:right; font-size:6pt; margin-top:2px; font-weight: bold; font-style: italic;">CS FORM 212 (Revised 2017), Page 3 of 4</div>
 </div>
+<?php endif; ?>
 
 <!-- ========================================================================================= -->
 <!-- PAGE 4: QUESTIONS, REFERENCES, OATH -->
 <!-- ========================================================================================= -->
+<?php if ($renderPage4): ?>
 <div class="pds-page">
     <table style="font-size: 7.5pt;">
         <!-- Q34 -->
@@ -916,71 +1163,76 @@ foreach ($trueEducationRows as $eduRow) {
         </tr>
 
         <!-- 41. REFERENCES -->
-        <tr><td colspan="12" class="section-header">41. REFERENCES <span style="font-size:6pt; font-style:normal; font-weight:normal;">(Person not related by consanguinity or affinity to applicant /appointee)</span></td></tr>
+        <tr><td colspan="12" class="section-header" style="font-style:normal;">41. REFERENCES <span style="font-size:6pt; font-style:normal; font-weight:normal;">(Person not related by consanguinity or affinity to applicant /appointee)</span></td></tr>
         <tr class="label-cell" style="text-align:center;">
-            <td colspan="4">NAME</td>
-            <td colspan="5">ADDRESS</td>
-            <td colspan="3">TEL NO.</td>
+            <td colspan="5">NAME</td>
+            <td colspan="4">OFFICE / RESIDENTIAL ADDRESS</td>
+            <td colspan="3">TELEPHONE NO. <br>AND/OR EMAIL</td>
         </tr>
         <?php foreach ($referenceRowsForPrint as $ref): ?>
-        <tr style="height: 18px;">
-            <td colspan="4" class="data-cell"><?= $toUpper($ref->reference_name ?? '') ?></td>
-            <td colspan="5" class="data-cell"><?= $toUpper($ref->reference_address ?? '') ?></td>
+        <tr style="height: 26px;">
+            <td colspan="5" class="data-cell"><?= $toUpper($ref->reference_name ?? '') ?></td>
+            <td colspan="4" class="data-cell"><?= $toUpper($ref->reference_address ?? '') ?></td>
             <td colspan="3" class="data-cell"><?= $toUpper($ref->reference_contact ?? '') ?></td>
         </tr>
         <?php endforeach; ?>
 
-        <!-- Oath -->
         <tr>
-            <td colspan="9" style="font-size: 6.5pt; border: 1px solid black; padding: 5px;">
+            <td colspan="8" style="font-size: 6.5pt; border: 1px solid black; padding: 5px; line-height:1.35;">
                 42. I declare under oath that I have personally accomplished this Personal Data Sheet which is a true, correct and complete statement pursuant to the provisions of pertinent laws, rules and regulations of the Republic of the Philippines. I authorize the agency head/authorized representative to verify/validate the contents stated herein. I agree that any misrepresentation made in this document and its attachments shall cause the filing of administrative/criminal case/s against me.
             </td>
-            <td colspan="3" rowspan="2" style="border: 1px solid black; vertical-align:middle; text-align:center;">
-                <div style="width: 1in; height: 1.25in; border: 1px solid black; margin: 0 auto; display:flex; align-items:center; justify-content:center; font-size:6pt; color:#ccc;">
-                    ID picture taken within <br> last 6 months <br> 3.5 cm X 4.5 cm <br> (passport size) <br><br> With full and handwritten <br> name tag and signature <br> over printed name
+            <td colspan="4" rowspan="2" style="border: 1px solid black; vertical-align:middle; text-align:center; padding:8px;">
+                <div style="width: 1.25in; height: 1.75in; border: 1px solid black; margin: 0 auto 8px; display:flex; align-items:center; justify-content:center; font-size:6pt; line-height:1.25;">
+                    Passport-sized unfiltered<br>
+                    digital picture taken within<br>
+                    the last 6 months<br>
+                    4.5 cm. X 3.5 cm
                 </div>
+                <div style="font-size:7pt; color:#555;">PHOTO</div>
             </td>
         </tr>
     </table>
 
-    <table style="border-top:none; table-layout: auto;">
+    <table style="border-top:none; table-layout: fixed;">
         <tr>
-            <td colspan="6" class="label-cell" style="padding: 10px 5px; border-top:none; width: 50%;">
+            <td colspan="4" class="label-cell" style="padding: 6px 5px; border-top:none; width: 29%;">
                 Government Issued ID (i.e.Passport, GSIS, SSS, PRC, Driver's License, etc.)<br>
-                PLEASE INDICATE ID Number and Date of Issuance
+                <span style="font-style:italic; font-weight:normal;">PLEASE INDICATE ID Number and Date of Issuance</span>
             </td>
-            <td colspan="3" rowspan="4" style="border: 1px solid black; text-align:center; vertical-align:bottom; padding-bottom:5px; width: 25%;">
-                <div style="border-bottom: 1px solid black; width: 80%; margin: 0 auto;"></div>
-                <div style="font-size: 6pt;">Signature (Sign inside the box)</div>
+            <td colspan="4" rowspan="4" style="border: 1px solid black; text-align:center; vertical-align:bottom; padding:0; width: 31%;">
+                <div style="height: 46px; display:flex; align-items:center; justify-content:center; color:red; font-size:6pt;">(wet signature/e-signature/digital certificate)</div>
+                <div style="border-top: 1px solid black; font-size: 6pt; padding: 3px 0;">Signature (Sign inside the box)</div>
+                <div style="border-top: 1px solid black; font-size: 6pt; padding: 3px 0;">Date Accomplished</div>
             </td>
-            <td colspan="3" rowspan="4" style="border: 1px solid black; text-align:center; vertical-align:bottom; padding-bottom:5px; width: 25%;">
-                <div style="border-bottom: 1px solid black; width: 80%; margin: 0 auto; height: 30px; border: 1px solid #ccc;"></div>
-                <div style="font-size: 6pt;">Right Thumbmark</div>
+            <td colspan="4" rowspan="4" style="border: 1px solid black; text-align:center; vertical-align:bottom; padding:0; width: 40%;">
+                <div style="height: 96px;"></div>
+                <div style="border-top: 1px solid black; font-size: 6pt; padding: 3px 0;">Right Thumbmark</div>
             </td>
         </tr>
         <tr>
-            <td colspan="2" class="label-cell">Government Issued ID:</td>
             <td colspan="4" class="data-cell"><?= $toUpper($trueOrLegacy($trueGovId->issued_id_type ?? null, $pds->gov_id_type ?? null)) ?></td>
         </tr>
         <tr>
-            <td colspan="2" class="label-cell">ID/License/Passport No.:</td>
             <td colspan="4" class="data-cell"><?= $toUpper($trueOrLegacy($trueGovId->issued_id_number ?? null, $pds->gov_id_no ?? null)) ?></td>
         </tr>
         <tr>
-            <td colspan="2" class="label-cell">Date/Place of Issuance:</td>
             <td colspan="4" class="data-cell"><?= $toUpper(trim($toDmy($trueOrLegacy($trueGovId->issued_id_date ?? null, $pds->gov_id_issuance ?? null)) . ' ' . ($trueGovId->issued_id_place ?? ''))) ?></td>
         </tr>
     </table>
 
-    <div style="border: 1px solid black; border-top:none; text-align:center; padding: 10px; font-size: 8pt;">
-        SUBSCRIBED AND SWORN to before me this _______ day of ____________________, 20____, affiant exhibiting his/her validly issued government ID as indicated above.
-        <br><br><br>
-        <div style="border-bottom: 1px solid black; width: 50%; margin: 0 auto;"></div>
-        Person Administering Oath
+    <div style="border:1px solid black; margin-top:6px; padding: 4px 6px 10px; box-sizing:border-box;">
+        <div style="font-size:7pt; line-height:1.2;">
+            SUBSCRIBED AND SWORN to before me this ____________ affiant exhibiting his/her validly issued government ID as indicated above.
+        </div>
+        <div style="width: 2.6in; border: 1px solid black; text-align:center; box-sizing:border-box; margin: 8px auto 0;">
+            <div style="height: 38px; display:flex; align-items:center; justify-content:center; color:red; font-size:6pt; border-bottom:1px solid black;">(wet signature/e-signature/digital certificate except for notary public)</div>
+            <div style="height: 18px; display:flex; align-items:center; justify-content:center; font-size:7pt;">Person Administering Oath</div>
+        </div>
     </div>
     
     <div style="text-align:right; font-size:6pt; margin-top:2px;">CS FORM 212 (Revised 2017), Page 4 of 4</div>
 </div>
+<?php endif; ?>
 
 </body>
 </html>
@@ -992,54 +1244,43 @@ foreach ($trueEducationRows as $eduRow) {
 
 
 <script>
-/**
- * PDS Auto-Scale Script (Optimized)
- * Dynamically shrinks the font-size of overflowing `.data-cell` text
- * Handles horizontal layout bounds (scrollWidth > clientWidth) 
- * and Page-level vertical boundaries to perfectly fit 8.5x13.
- */
-document.addEventListener('DOMContentLoaded', function() {
-    
-    // 1. Horizontal constraint scaling (cell level)
+function fitPdsPagesForPrint() {
     const dataCells = document.querySelectorAll('.data-cell');
-    dataCells.forEach(cell => {
-        if (cell.textContent.trim().length === 0) return;
-        
+    dataCells.forEach(function (cell) {
+        if (cell.textContent.trim().length === 0) {
+            return;
+        }
+
         let currentFontSize = parseFloat(window.getComputedStyle(cell, null).getPropertyValue('font-size'));
-        let minFontSize = 4.5; // Readable minimum
-        
-        // Horizontal overflow check (table-layout: fixed makes this reliable)
+        const minFontSize = 4.5;
+
         while (cell.scrollWidth > cell.clientWidth && currentFontSize > minFontSize) {
             currentFontSize -= 0.5;
             cell.style.fontSize = currentFontSize + 'px';
-            cell.style.lineHeight = '1.0'; 
+            cell.style.lineHeight = '1.0';
         }
     });
 
-    // 2. Vertical constraint scaling (page level)
-    // Tables expand vertically rather than overflowing their cells, 
-    // so we must check if the whole .pds-page is overflowing its exact 12.7in height
-    requestAnimationFrame(() => {
-        const pages = document.querySelectorAll('.pds-page');
-        pages.forEach(page => {
-            // Find all text-heavy cells in this specific page
-            const pageCells = page.querySelectorAll('.data-cell');
-            
-            // If the page itself is stretching beyond its set physical height
-            let safetyLimit = 15; // Avoid infinite loops
-            while (page.scrollHeight > page.clientHeight && safetyLimit > 0) {
-                // Shrink all text cells slightly in this overflowing page
-                pageCells.forEach(cell => {
-                    let fSize = parseFloat(window.getComputedStyle(cell, null).getPropertyValue('font-size'));
-                    if (fSize > 4.5) {
-                        cell.style.fontSize = (fSize - 0.5) + 'px';
-                        cell.style.lineHeight = '1.0';
-                        cell.style.padding = '1px 2px'; // Compress padding slightly
-                    }
-                });
-                safetyLimit--;
-            }
-        });
+    const pages = document.querySelectorAll('.pds-page');
+    pages.forEach(function (page) {
+        const pageCells = page.querySelectorAll('.data-cell');
+        let safetyLimit = 15;
+
+        while (page.scrollHeight > page.clientHeight && safetyLimit > 0) {
+            pageCells.forEach(function (cell) {
+                const fSize = parseFloat(window.getComputedStyle(cell, null).getPropertyValue('font-size'));
+                if (fSize > 4.5) {
+                    cell.style.fontSize = (fSize - 0.5) + 'px';
+                    cell.style.lineHeight = '1.0';
+                    cell.style.padding = '1px 2px';
+                }
+            });
+            safetyLimit--;
+        }
     });
+}
+
+window.addEventListener('beforeprint', function () {
+    fitPdsPagesForPrint();
 });
 </script>

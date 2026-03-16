@@ -57,8 +57,8 @@ Router::post('/my-pds', ['EmployeeController', 'store_my_pds'], ['AuthMiddleware
 
 // Leave Management Routes (Protected)
 Router::get('/leave-applications', ['LeaveController', 'index'], ['AuthMiddleware']);
-Router::get('/leave-applications/create', ['LeaveController', 'create'], ['AuthMiddleware']);
-Router::post('/leave-applications/store', ['LeaveController', 'store'], ['AuthMiddleware']);
+Router::get('/leave-applications/create', ['LeaveController', 'create'], ['AuthMiddleware', ['RoleMiddleware', ['admin', 'secretary']]]);
+Router::post('/leave-applications/store', ['LeaveController', 'store'], ['AuthMiddleware', ['RoleMiddleware', ['admin', 'secretary']]]);
 Router::post('/leave-applications/review/{id}', ['LeaveController', 'review'], ['AuthMiddleware', ['RoleMiddleware', ['secretary', 'admin']]]);
 Router::post('/leave-applications/approve/{id}', ['LeaveController', 'approve'], ['AuthMiddleware', ['RoleMiddleware', ['admin']]]);
 Router::post('/leave-applications/disapprove/{id}', ['LeaveController', 'disapprove'], ['AuthMiddleware', ['RoleMiddleware', ['admin']]]);
@@ -66,6 +66,9 @@ Router::post('/leave-applications/disapprove/{id}', ['LeaveController', 'disappr
 Router::get('/leave-credits', ['LeaveCreditController', 'index'], ['AuthMiddleware', ['RoleMiddleware', ['admin']]]);
 Router::post('/leave-credits/accrue', ['LeaveCreditController', 'accrue'], ['AuthMiddleware', ['RoleMiddleware', ['admin']]]);
 Router::post('/leave-credits/override', ['LeaveCreditController', 'override'], ['AuthMiddleware', ['RoleMiddleware', ['admin']]]);
+Router::post('/leave-credits/undo', ['LeaveCreditController', 'undo'], ['AuthMiddleware', ['RoleMiddleware', ['admin']]]);
+Router::get('/leave-credits/liability/{id}', ['LeaveCreditController', 'liability_editor'], ['AuthMiddleware', ['RoleMiddleware', ['admin']]]);
+Router::post('/leave-credits/liability/{id}', ['LeaveCreditController', 'save_liability_editor'], ['AuthMiddleware', ['RoleMiddleware', ['admin']]]);
 
 // Monthly Leave Ledger Batch Entry
 Router::get('/monthly-ledger/employee/{id}', ['MonthlyLedgerController', 'employee'], ['AuthMiddleware', ['RoleMiddleware', ['admin', 'secretary']]]);
@@ -88,15 +91,11 @@ Router::post('/positions/store', ['PositionController', 'store'], ['AuthMiddlewa
 Router::post('/positions/update/{id}', ['PositionController', 'update'], ['AuthMiddleware', ['RoleMiddleware', ['admin']]]);
 Router::post('/positions/delete/{id}', ['PositionController', 'delete'], ['AuthMiddleware', ['RoleMiddleware', ['admin']]]);
 
-// Service Record Routes (Protected)
-Router::get('/service-records', ['ServiceRecordController', 'index'], ['AuthMiddleware', ['RoleMiddleware', ['admin', 'secretary']]]);
-Router::post('/service-records/store', ['ServiceRecordController', 'store'], ['AuthMiddleware', ['RoleMiddleware', ['admin', 'secretary']]]);
-Router::post('/service-records/update/{id}', ['ServiceRecordController', 'update'], ['AuthMiddleware', ['RoleMiddleware', ['admin', 'secretary']]]);
-Router::post('/service-records/delete/{id}', ['ServiceRecordController', 'delete'], ['AuthMiddleware', ['RoleMiddleware', ['admin']]]);
-
 // Reports Module Routes (Protected)
 Router::get('/reports', ['ReportController', 'index'], ['AuthMiddleware', ['RoleMiddleware', ['admin']]]);
 Router::get('/reports/generate', ['ReportController', 'generate'], ['AuthMiddleware', ['RoleMiddleware', ['admin']]]);
+Router::get('/reports/salary-schedules', ['ReportController', 'salary_schedules'], ['AuthMiddleware', ['RoleMiddleware', ['admin']]]);
+Router::post('/reports/salary-schedules/save', ['ReportController', 'save_salary_schedules'], ['AuthMiddleware', ['RoleMiddleware', ['admin']]]);
 
 // System Navigation Routes (Protected)
 Router::get('/audit-log', ['SystemController', 'audit_log'], ['AuthMiddleware', ['RoleMiddleware', ['admin']]]);

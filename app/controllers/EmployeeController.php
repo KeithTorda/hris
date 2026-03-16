@@ -277,22 +277,28 @@ class EmployeeController extends Controller {
             $officeId = (int)($_POST['office_id'] ?? 0);
             $divisionId = (int)($_POST['division_id'] ?? 0);
             $positionId = (int)($_POST['position_id'] ?? 0);
+            $salaryStep = (int)($_POST['salary_step'] ?? 1);
+            if ($salaryStep < 1 || $salaryStep > 8) {
+                $salaryStep = 1;
+            }
 
             if ($officeId > 0 && $divisionId > 0 && $positionId > 0) {
                 if (($this->isSecretary() && !$this->secretaryCanAccessOffice($officeId))) {
                     $this->redirect('employees');
                 }
                 $db = Database::getInstance();
-                $db->query("UPDATE employees SET office_id = :office_id, division_id = :division_id, position_id = :position_id WHERE id = :id");
+                $db->query("UPDATE employees SET office_id = :office_id, division_id = :division_id, position_id = :position_id, salary_step = :salary_step WHERE id = :id");
                 $db->bind(':office_id', $officeId);
                 $db->bind(':division_id', $divisionId);
                 $db->bind(':position_id', $positionId);
+                $db->bind(':salary_step', $salaryStep);
                 $db->bind(':id', $id);
                 $db->execute();
                 $this->auditLogModel->log($_SESSION['user_id'] ?? null, 'Assigned employee to office/division/position', 'employees', $id, null, json_encode([
                     'office_id' => $officeId,
                     'division_id' => $divisionId,
-                    'position_id' => $positionId
+                    'position_id' => $positionId,
+                    'salary_step' => $salaryStep
                 ]));
             }
         }
@@ -328,6 +334,13 @@ class EmployeeController extends Controller {
             $voluntary_works = $pdsModel->getVoluntaryWork($id);
             $learning_developments = $pdsModel->getLearningDevelopment($id);
         }
+
+        if (!$pds) {
+            $pds = (object)[];
+        }
+
+        $locationModel = $this->model('Location');
+        $this->hydrateAddressIdsFromTrueSections($pds, $trueSections, $locationModel);
 
         $step = isset($_GET['step']) ? (int)$_GET['step'] : 1;
         $isIframe = isset($_GET['iframe']) && $_GET['iframe'] == 'true';
@@ -373,6 +386,7 @@ class EmployeeController extends Controller {
                 // Save PDS Data
                 $_POST['employee_id'] = $employeeId;
                 $pdsModel->savePersonalInformation($_POST);
+                $pdsModel->saveTrueSchemaFromPost($employeeId, $_POST);
 
                 if (isset($_POST['career_service'])) {
                     $pdsModel->saveDynamicRows($employeeId, 'pds_civil_service', 
@@ -526,6 +540,13 @@ class EmployeeController extends Controller {
             }
         }
 
+        if (!$pds) {
+            $pds = (object)[];
+        }
+
+        $locationModel = $this->model('Location');
+        $this->hydrateAddressIdsFromTrueSections($pds, $trueSections, $locationModel);
+
         $step = isset($_GET['step']) ? (int)$_GET['step'] : 1;
 
         $data = [
@@ -592,6 +613,7 @@ class EmployeeController extends Controller {
                 // 2. Save PDS Data
                 $_POST['employee_id'] = $employeeId;
                 $pdsModel->savePersonalInformation($_POST);
+                $pdsModel->saveTrueSchemaFromPost($employeeId, $_POST);
 
                 // Process dynamic arrays (Step 4 & 5) if they exist
                 if (isset($_POST['career_service'])) {
@@ -909,6 +931,117 @@ class EmployeeController extends Controller {
         }
 
         return [$normalizedDates, $normalizedTexts];
+    }
+
+    private function hydrateAddressIdsFromTrueSections(object $pds, array $trueSections, $locationModel): void {
+        $addresses = $trueSections['addresses'] ?? ['Residential' => null, 'Permanent' => null];
+
+        foreach ([
+            'res' => $addresses['Residential'] ?? null,
+            'perm' => $addresses['Permanent'] ?? null,
+        ] as $prefix => $address) {
+            $provinceIdProp = $prefix . '_province_id';
+            $regionIdProp = $prefix . '_region_id';
+            $municipalityIdProp = $prefix . '_municipality_id';
+            $barangayIdProp = $prefix . '_barangay_id';
+            $legacyTextProp = $prefix === 'res' ? 'residential_address' : 'permanent_address';
+
+            if (!$address) {
+                $this->hydrateAddressIdsFromLegacyText($pds, $prefix, (string)($pds->{$legacyTextProp} ?? ''), $locationModel);
+                continue;
+            }
+
+            if (empty($pds->{$provinceIdProp}) && !empty($address->province)) {
+                $province = $locationModel->getProvinceRecordByName($address->province);
+                if ($province) {
+                    $pds->{$provinceIdProp} = $province->province_id ?? null;
+                    if (empty($pds->{$regionIdProp})) {
+                        $pds->{$regionIdProp} = $province->region_id ?? null;
+                    }
+                }
+            }
+
+            if (empty($pds->{$municipalityIdProp}) && !empty($address->city_municipality)) {
+                $municipality = $locationModel->getMunicipalityRecordByName($address->city_municipality, $pds->{$provinceIdProp} ?? null);
+                if ($municipality) {
+                    $pds->{$municipalityIdProp} = $municipality->municipality_id ?? null;
+                    if (empty($pds->{$provinceIdProp})) {
+                        $pds->{$provinceIdProp} = $municipality->province_id ?? null;
+                    }
+                }
+            }
+
+            if (empty($pds->{$barangayIdProp}) && !empty($address->barangay)) {
+                $barangay = $locationModel->getBarangayRecordByName($address->barangay, $pds->{$municipalityIdProp} ?? null);
+                if ($barangay) {
+                    $pds->{$barangayIdProp} = $barangay->barangay_id ?? null;
+                    if (empty($pds->{$municipalityIdProp})) {
+                        $pds->{$municipalityIdProp} = $barangay->municipality_id ?? null;
+                    }
+                }
+            }
+
+            if (empty($pds->{$regionIdProp}) && !empty($pds->{$provinceIdProp})) {
+                $province = $locationModel->getProvinceRecordByName($address->province ?? '');
+                if ($province) {
+                    $pds->{$regionIdProp} = $province->region_id ?? null;
+                }
+            }
+
+            if (
+                empty($pds->{$provinceIdProp}) &&
+                empty($pds->{$municipalityIdProp}) &&
+                empty($pds->{$barangayIdProp})
+            ) {
+                $this->hydrateAddressIdsFromLegacyText($pds, $prefix, (string)($pds->{$legacyTextProp} ?? ''), $locationModel);
+            }
+        }
+    }
+
+    private function hydrateAddressIdsFromLegacyText(object $pds, string $prefix, string $legacyText, $locationModel): void {
+        $legacyText = strtoupper(trim($legacyText));
+        if ($legacyText === '') {
+            return;
+        }
+
+        $provinceIdProp = $prefix . '_province_id';
+        $regionIdProp = $prefix . '_region_id';
+        $municipalityIdProp = $prefix . '_municipality_id';
+        $barangayIdProp = $prefix . '_barangay_id';
+
+        $parts = preg_split('/[\s,]+/', $legacyText, -1, PREG_SPLIT_NO_EMPTY);
+        if (!$parts || count($parts) < 2) {
+            return;
+        }
+
+        $provinceCandidate = ucwords(strtolower($parts[count($parts) - 1]));
+        $province = $locationModel->getProvinceRecordByName($provinceCandidate);
+        if (!$province) {
+            return;
+        }
+
+        $pds->{$provinceIdProp} = $province->province_id ?? null;
+        $pds->{$regionIdProp} = $province->region_id ?? null;
+
+        $remaining = array_slice($parts, 0, -1);
+        if (empty($remaining)) {
+            return;
+        }
+
+        $municipalityCandidate = ucwords(strtolower($remaining[count($remaining) - 1]));
+        $municipality = $locationModel->getMunicipalityRecordByName($municipalityCandidate, $pds->{$provinceIdProp} ?? null);
+        if ($municipality) {
+            $pds->{$municipalityIdProp} = $municipality->municipality_id ?? null;
+        }
+
+        $barangayParts = array_slice($remaining, 0, -1);
+        if (!empty($barangayParts) && !empty($pds->{$municipalityIdProp})) {
+            $barangayCandidate = ucwords(strtolower(implode(' ', $barangayParts)));
+            $barangay = $locationModel->getBarangayRecordByName($barangayCandidate, $pds->{$municipalityIdProp});
+            if ($barangay) {
+                $pds->{$barangayIdProp} = $barangay->barangay_id ?? null;
+            }
+        }
     }
 
     private function notifyEmployeeByEmployeeId($employeeId, $title, $message) {

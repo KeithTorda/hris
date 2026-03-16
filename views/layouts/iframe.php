@@ -57,14 +57,14 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/flowbite/2.3.0/flowbite.min.js"></script>
     
     <script>
-        // Check if we are inside an iframe and the URL indicates a successful redirect to dashboard/employees
-        // If the URL is just /employees (without iframe=true), it means the form was submitted successfully and redirected.
-        // We can tell the parent window to reload.
         if (window !== window.parent) {
-            const currentUrl = window.location.href;
-            if (currentUrl.endsWith('/employees') || currentUrl.includes('/employees?success')) {
-                // Form was submitted and redirected to employees list. Reload parent.
-                window.parent.location.reload();
+            const successAlert = document.querySelector('.text-green-800');
+            const errorAlert = document.querySelector('.text-red-800');
+
+            if (successAlert) {
+                window.parent.postMessage({ type: 'codex:iframe-success' }, window.location.origin);
+            } else if (errorAlert) {
+                window.parent.postMessage({ type: 'codex:iframe-error' }, window.location.origin);
             }
         }
     </script>

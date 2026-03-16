@@ -17,6 +17,7 @@ class MonthlyLedgerController extends Controller {
      */
     public function employee($employeeId) {
         $year = isset($_GET['year']) ? (int)$_GET['year'] : date('Y');
+        $isIframe = isset($_GET['iframe']) && $_GET['iframe'] === 'true';
         
         // Use basic query to get employee if getEmployeeById behaves differently
         $db = Database::getInstance();
@@ -36,7 +37,7 @@ class MonthlyLedgerController extends Controller {
             $db->query("SELECT MIN(date_from) as first_day FROM pds_work_experience WHERE employee_id = :id AND gov_service = 'Yes'");
             $db->bind(':id', $employeeId);
             $service = $db->single();
-            $employee->first_day_of_service = $service && $service->first_day ? $service->first_day : date('Y-m-d');
+            $employee->first_day_of_service = $service && $service->first_day ? $service->first_day : null;
         }
 
         if (!$employee) {
@@ -62,10 +63,11 @@ class MonthlyLedgerController extends Controller {
             'active_menu' => 'leave-credits',
             'employee' => $employee,
             'year' => $year,
-            'ledgerGrid' => $ledgerGrid
+            'ledgerGrid' => $ledgerGrid,
+            'is_iframe' => $isIframe
         ];
 
-        $this->view('leaves/monthly_ledger_card', $data);
+        $this->view('leaves/monthly_ledger_card', $data, $isIframe ? 'iframe' : 'main');
     }
 
     /**
@@ -74,7 +76,16 @@ class MonthlyLedgerController extends Controller {
     public function save($employeeId) {
         if ($_SERVER['REQUEST_METHOD'] == 'POST') {
             $year = (int)$_POST['year'];
+            $isIframe = isset($_POST['iframe']) && $_POST['iframe'] === 'true';
             $months = $_POST['months'] ?? []; 
+
+            if (!isset($months[0])) {
+                $existingMonth0 = $this->monthlyLedgerModel->getLedger($employeeId, $year, 0);
+                $months[0] = [
+                    'vl_balance' => $existingMonth0 ? (string)$existingMonth0->vl_balance : '0.000',
+                    'sl_balance' => $existingMonth0 ? (string)$existingMonth0->sl_balance : '0.000',
+                ];
+            }
             
             // Get employee's first day of service for expected calculation
             $db = Database::getInstance();
@@ -90,13 +101,14 @@ class MonthlyLedgerController extends Controller {
 
             foreach ($months as $month => $data) {
                 $m = (int)$month;
-                $inputVlEarned = $data['vl_earned'] !== '' ? (float)$data['vl_earned'] : 0.000;
-                $inputSlEarned = $data['sl_earned'] !== '' ? (float)$data['sl_earned'] : 0.000;
+                $inputVlEarned = isset($data['vl_earned']) && $data['vl_earned'] !== '' ? (float)$data['vl_earned'] : 0.000;
+                $inputSlEarned = isset($data['sl_earned']) && $data['sl_earned'] !== '' ? (float)$data['sl_earned'] : 0.000;
                 
                 $isOverride = 0;
                 $overrideReason = null;
                 
                 if ($m > 0) {
+                    $inputSlEarned = $inputVlEarned;
                     $expectedEarned = 0.000;
                     if ($year > $startYear || ($year === $startYear && $m > $startMonth)) {
                         $expectedEarned = 1.250;
@@ -131,11 +143,11 @@ class MonthlyLedgerController extends Controller {
                     'year' => $year,
                     'month' => $m,
                     'vl_earned' => $inputVlEarned,
-                    'vl_used_pay' => $data['vl_used_pay'] !== '' ? (float)$data['vl_used_pay'] : 0.000,
-                    'vl_used_nopay' => $data['vl_used_nopay'] !== '' ? (float)$data['vl_used_nopay'] : 0.000,
+                    'vl_used_pay' => isset($data['vl_used_pay']) && $data['vl_used_pay'] !== '' ? (float)$data['vl_used_pay'] : 0.000,
+                    'vl_used_nopay' => isset($data['vl_used_nopay']) && $data['vl_used_nopay'] !== '' ? (float)$data['vl_used_nopay'] : 0.000,
                     'sl_earned' => $inputSlEarned,
-                    'sl_used_pay' => $data['sl_used_pay'] !== '' ? (float)$data['sl_used_pay'] : 0.000,
-                    'sl_used_nopay' => $data['sl_used_nopay'] !== '' ? (float)$data['sl_used_nopay'] : 0.000,
+                    'sl_used_pay' => isset($data['sl_used_pay']) && $data['sl_used_pay'] !== '' ? (float)$data['sl_used_pay'] : 0.000,
+                    'sl_used_nopay' => isset($data['sl_used_nopay']) && $data['sl_used_nopay'] !== '' ? (float)$data['sl_used_nopay'] : 0.000,
                     'period_from' => $data['period_from'] ?? null,
                     'period_to' => $data['period_to'] ?? null,
                     'remarks' => $data['remarks'] ?? null,
@@ -158,7 +170,8 @@ class MonthlyLedgerController extends Controller {
             $this->calculateContinuousBalances($employeeId);
 
             $_SESSION['success'] = "Monthly ledger for $year updated successfully.";
-            $this->redirect('monthly-ledger/employee/' . $employeeId . '?year=' . $year);
+            $query = '?year=' . $year . ($isIframe ? '&iframe=true' : '');
+            $this->redirect('monthly-ledger/employee/' . $employeeId . $query);
         } else {
             $this->redirect('dashboard');
         }
@@ -170,6 +183,7 @@ class MonthlyLedgerController extends Controller {
     public function closeYear($employeeId) {
         if ($_SERVER['REQUEST_METHOD'] == 'POST') {
             $year = (int)$_POST['year'];
+            $isIframe = isset($_POST['iframe']) && $_POST['iframe'] === 'true';
             $nextYear = $year + 1;
 
             // Generate Month 0 (Beginning Balance) and 12 empty records for the next year
@@ -197,7 +211,8 @@ class MonthlyLedgerController extends Controller {
             $this->calculateContinuousBalances($employeeId);
 
             $_SESSION['success'] = "Year $year processed. $nextYear ledger is now ready.";
-            $this->redirect('monthly-ledger/employee/' . $employeeId . '?year=' . $nextYear);
+            $query = '?year=' . $nextYear . ($isIframe ? '&iframe=true' : '');
+            $this->redirect('monthly-ledger/employee/' . $employeeId . $query);
         } else {
             $this->redirect('dashboard');
         }

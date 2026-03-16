@@ -36,15 +36,48 @@
                <span class="flex-1 ms-3 whitespace-nowrap transition-opacity duration-300 sidebar-text">Deactivated Accounts</span>
             </a>
          </li>
+         <?php endif; ?>
+
+         <?php if(hasRole('admin')): ?>
+         <li class="pt-4 mt-4 space-y-2 border-t border-primary-800 dark:border-gray-800">
+            <span class="px-3 text-xs font-bold text-primary-300 uppercase tracking-wider dark:text-gray-500 sidebar-text block transition-opacity duration-300">Operations</span>
+         </li>
+         <?php endif; ?>
+
+         <?php if(hasRole(['admin', 'secretary'])): ?>
          <li>
-            <a href="<?= url('service-records') ?>" class="flex items-center p-2 text-white rounded-lg dark:text-gray-300 hover:bg-primary-800 dark:hover:bg-gray-800 group <?= isset($active_menu) && $active_menu == 'service-records' ? 'bg-primary-800 dark:bg-gray-800 border-l-4 border-white' : '' ?>" title="Service Records">
-               <i class="fa-solid fa-table-list flex-shrink-0 w-5 h-5 text-gray-200 transition duration-75 dark:text-gray-400 group-hover:text-white dark:group-hover:text-white <?= isset($active_menu) && $active_menu == 'service-records' ? 'text-white' : '' ?>"></i>
-               <span class="flex-1 ms-3 whitespace-nowrap transition-opacity duration-300 sidebar-text">Service Records</span>
+            <a href="<?= url('leave-applications') ?>" class="flex items-center p-2 text-white rounded-lg dark:text-gray-300 hover:bg-primary-800 dark:hover:bg-gray-800 group <?= isset($active_menu) && $active_menu == 'leave-applications' ? 'bg-primary-800 dark:bg-gray-800 border-l-4 border-white' : '' ?>" title="Leave Applications">
+               <i class="fa-solid fa-calendar-check flex-shrink-0 w-5 h-5 text-gray-200 transition duration-75 dark:text-gray-400 group-hover:text-white dark:group-hover:text-white <?= isset($active_menu) && $active_menu == 'leave-applications' ? 'text-white' : '' ?>"></i>
+               <span class="flex-1 ms-3 whitespace-nowrap transition-opacity duration-300 sidebar-text">Leave Applications</span>
             </a>
          </li>
          <?php endif; ?>
 
          <?php if(hasRole('admin')): ?>
+         <li>
+            <a href="<?= url('leave-credits') ?>" class="flex items-center p-2 text-white rounded-lg dark:text-gray-300 hover:bg-primary-800 dark:hover:bg-gray-800 group <?= isset($active_menu) && $active_menu == 'leave-credits' ? 'bg-primary-800 dark:bg-gray-800 border-l-4 border-white' : '' ?>" title="Leave Credits">
+               <i class="fa-solid fa-coins flex-shrink-0 w-5 h-5 text-gray-200 transition duration-75 dark:text-gray-400 group-hover:text-white dark:group-hover:text-white <?= isset($active_menu) && $active_menu == 'leave-credits' ? 'text-white' : '' ?>"></i>
+               <span class="flex-1 ms-3 whitespace-nowrap transition-opacity duration-300 sidebar-text">Leave Credits</span>
+            </a>
+         </li>
+         <li class="pt-4 mt-4 space-y-2 border-t border-primary-800 dark:border-gray-800">
+            <span class="px-3 text-xs font-bold text-gray-300 uppercase tracking-wider dark:text-gray-500 sidebar-text block transition-opacity duration-300">Reports</span>
+         </li>
+         <li>
+            <a href="<?= url('reports') ?>" class="flex items-center p-2 text-white rounded-lg dark:text-gray-300 hover:bg-primary-800 dark:hover:bg-gray-800 group <?= isset($active_menu) && $active_menu == 'reports' ? 'bg-primary-800 dark:bg-gray-800 border-l-4 border-white' : '' ?>" title="Leave Reports">
+               <i class="fa-solid fa-file-invoice flex-shrink-0 w-5 h-5 text-gray-200 transition duration-75 dark:text-gray-400 group-hover:text-white dark:group-hover:text-white <?= isset($active_menu) && $active_menu == 'reports' ? 'text-white' : '' ?>"></i>
+               <span class="flex-1 ms-3 whitespace-nowrap transition-opacity duration-300 sidebar-text">Leave Reports</span>
+            </a>
+         </li>
+         <li>
+            <a href="<?= url('reports/salary-schedules') ?>" class="flex items-center p-2 text-white rounded-lg dark:text-gray-300 hover:bg-primary-800 dark:hover:bg-gray-800 group <?= isset($active_menu) && $active_menu == 'salary-schedules' ? 'bg-primary-800 dark:bg-gray-800 border-l-4 border-white' : '' ?>" title="Salary Schedule">
+               <i class="fa-solid fa-table-cells-large flex-shrink-0 w-5 h-5 text-gray-200 transition duration-75 dark:text-gray-400 group-hover:text-white dark:group-hover:text-white <?= isset($active_menu) && $active_menu == 'salary-schedules' ? 'text-white' : '' ?>"></i>
+               <span class="flex-1 ms-3 whitespace-nowrap transition-opacity duration-300 sidebar-text">Salary Schedule</span>
+            </a>
+         </li>
+         <li class="pt-4 mt-4 space-y-2 border-t border-primary-800 dark:border-gray-800">
+            <span class="px-3 text-xs font-bold text-gray-300 uppercase tracking-wider dark:text-gray-500 sidebar-text block transition-opacity duration-300">Settings</span>
+         </li>
          <li>
             <a href="<?= url('offices') ?>" class="flex items-center p-2 text-white rounded-lg dark:text-gray-300 hover:bg-primary-800 dark:hover:bg-gray-800 group <?= isset($active_menu) && $active_menu == 'offices' ? 'bg-primary-800 dark:bg-gray-800 border-l-4 border-white' : '' ?>" title="Offices & Divisions">
                <i class="fa-solid fa-building flex-shrink-0 w-5 h-5 text-gray-200 transition duration-75 dark:text-gray-400 group-hover:text-white dark:group-hover:text-white <?= isset($active_menu) && $active_menu == 'offices' ? 'text-white' : '' ?>"></i>
@@ -57,40 +90,6 @@
                <span class="flex-1 ms-3 whitespace-nowrap transition-opacity duration-300 sidebar-text">Positions</span>
             </a>
          </li>
-         <?php endif; ?>
-
-         <li class="pt-4 mt-4 space-y-2 border-t border-primary-800 dark:border-gray-800">
-            <span class="px-3 text-xs font-bold text-gray-300 uppercase tracking-wider dark:text-gray-500 sidebar-text block transition-opacity duration-300">Leave Management</span>
-         </li>
-         <li>
-            <a href="<?= url('leave-applications') ?>" class="flex items-center p-2 text-white rounded-lg dark:text-gray-300 hover:bg-primary-800 dark:hover:bg-gray-800 group <?= isset($active_menu) && $active_menu == 'leave-applications' ? 'bg-primary-800 dark:bg-gray-800 border-l-4 border-white' : '' ?>" title="Applications">
-               <i class="fa-solid fa-calendar-check flex-shrink-0 w-5 h-5 text-gray-200 transition duration-75 dark:text-gray-400 group-hover:text-white dark:group-hover:text-white <?= isset($active_menu) && $active_menu == 'leave-applications' ? 'text-white' : '' ?>"></i>
-               <span class="flex-1 ms-3 whitespace-nowrap transition-opacity duration-300 sidebar-text">Applications</span>
-            </a>
-         </li>
-
-         <?php if(hasRole('admin')): ?>
-         <li>
-            <a href="<?= url('leave-credits') ?>" class="flex items-center p-2 text-white rounded-lg dark:text-gray-300 hover:bg-primary-800 dark:hover:bg-gray-800 group <?= isset($active_menu) && $active_menu == 'leave-credits' ? 'bg-primary-800 dark:bg-gray-800 border-l-4 border-white' : '' ?>" title="Leave Credits">
-               <i class="fa-solid fa-coins flex-shrink-0 w-5 h-5 text-gray-200 transition duration-75 dark:text-gray-400 group-hover:text-white dark:group-hover:text-white <?= isset($active_menu) && $active_menu == 'leave-credits' ? 'text-white' : '' ?>"></i>
-               <span class="flex-1 ms-3 whitespace-nowrap transition-opacity duration-300 sidebar-text">Leave Credits</span>
-            </a>
-         </li>
-         <?php endif; ?>
-
-         <?php if(hasRole('admin')): ?>
-         <li class="pt-4 mt-4 space-y-2 border-t border-primary-800 dark:border-gray-800">
-            <span class="px-3 text-xs font-bold text-gray-300 uppercase tracking-wider dark:text-gray-500 sidebar-text block transition-opacity duration-300">System</span>
-         </li>
-
-         <?php if(hasRole('admin')): ?>
-         <li>
-            <a href="<?= url('reports') ?>" class="flex items-center p-2 text-white rounded-lg dark:text-gray-300 hover:bg-primary-800 dark:hover:bg-gray-800 group <?= isset($active_menu) && $active_menu == 'reports' ? 'bg-primary-800 dark:bg-gray-800 border-l-4 border-white' : '' ?>" title="Reports">
-               <i class="fa-solid fa-file-invoice flex-shrink-0 w-5 h-5 text-gray-200 transition duration-75 dark:text-gray-400 group-hover:text-white dark:group-hover:text-white <?= isset($active_menu) && $active_menu == 'reports' ? 'text-white' : '' ?>"></i>
-               <span class="flex-1 ms-3 whitespace-nowrap transition-opacity duration-300 sidebar-text">Reports</span>
-            </a>
-         </li>
-         <?php endif; ?>
 
          <?php if(hasRole('admin')): ?>
          <li>

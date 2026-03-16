@@ -4,11 +4,13 @@ class DashboardController extends Controller {
     private $userModel;
     private $employeeModel;
     private $leaveApplicationModel;
+    private $leaveLedgerModel;
 
     public function __construct() {
         $this->userModel = $this->model('User');
         $this->employeeModel = $this->model('Employee');
         $this->leaveApplicationModel = $this->model('LeaveApplication');
+        $this->leaveLedgerModel = $this->model('LeaveLedger');
     }
 
     public function index() {
@@ -17,8 +19,10 @@ class DashboardController extends Controller {
         $pendingLeaves = 0;
         $processedLeaves = 0;
         $recentLeaves = [];
+        $clientBalances = null;
         
         $isSecretary = ($_SESSION['user_role'] ?? '') === 'secretary';
+        $isClient = ($_SESSION['user_role'] ?? '') === 'client';
         $officeIds = [];
         
         if ($isSecretary) {
@@ -26,7 +30,18 @@ class DashboardController extends Controller {
         }
 
         try {
-            if ($isSecretary) {
+            if ($isClient) {
+                $employee = $this->employeeModel->getProfileByUserId($_SESSION['user_id']);
+                if ($employee) {
+                    $clientBalances = [
+                        'employee_name' => trim((string)(($employee->first_name ?? '') . ' ' . ($employee->surname ?? ''))),
+                        'position_title' => $employee->position_title ?? 'Unassigned',
+                        'vl' => $this->leaveLedgerModel->getCurrentBalance($employee->id, 'vacation'),
+                        'sl' => $this->leaveLedgerModel->getCurrentBalance($employee->id, 'sick'),
+                        'spl' => $this->leaveLedgerModel->getCurrentBalance($employee->id, 'special_privilege'),
+                    ];
+                }
+            } elseif ($isSecretary) {
                 // For secretary, count users related to active employees in their offices
                 $employeesInOffice = $this->employeeModel->findAllActiveByOfficeIds($officeIds);
                 $totalEmployees = count($employeesInOffice);
@@ -73,6 +88,8 @@ class DashboardController extends Controller {
         $data = [
             'title' => 'Dashboard',
             'active_menu' => 'dashboard',
+            'is_client_dashboard' => $isClient,
+            'client_leave_balances' => $clientBalances,
             'stats' => [
                 'users' => $totalUsers,
                 'active_employees' => $totalEmployees,

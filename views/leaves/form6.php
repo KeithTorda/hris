@@ -85,6 +85,10 @@
                             <label for="spl" class="ms-2 text-sm font-medium text-gray-900 dark:text-gray-300">Special Privilege Leave</label>
                         </div>
                         <div class="flex items-start">
+                            <input id="mfl" type="radio" value="mandatory_forced" name="leave_type" class="w-4 h-4 text-primary-600 bg-gray-100 border-gray-300 focus:ring-primary-500 dark:focus:ring-primary-600 dark:ring-offset-gray-800 focus:ring-2 dark:bg-gray-700 dark:border-gray-600">
+                            <label for="mfl" class="ms-2 text-sm font-medium text-gray-900 dark:text-gray-300">Mandatory/Forced Leave</label>
+                        </div>
+                        <div class="flex items-start">
                             <input id="ml" type="radio" value="maternity" name="leave_type" class="w-4 h-4 text-primary-600 bg-gray-100 border-gray-300 focus:ring-primary-500 dark:focus:ring-primary-600 dark:ring-offset-gray-800 focus:ring-2 dark:bg-gray-700 dark:border-gray-600">
                             <label for="ml" class="ms-2 text-sm font-medium text-gray-900 dark:text-gray-300">Maternity Leave</label>
                         </div>

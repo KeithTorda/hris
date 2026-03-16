@@ -61,4 +61,69 @@ class Location {
         $res = $this->db->single();
         return $res->barangay_name ?? '';
     }
+
+    public function getProvinceRecordByName($name) {
+        $name = trim((string)$name);
+        if ($name === '') return null;
+        $this->db->query("SELECT province_id, region_id, province_name FROM table_province WHERE province_name = :name LIMIT 1");
+        $this->db->bind(':name', $name);
+        $row = $this->db->single() ?: null;
+        if ($row) {
+            return $row;
+        }
+
+        $this->db->query("SELECT province_id, region_id, province_name FROM table_province WHERE province_name LIKE :name LIMIT 1");
+        $this->db->bind(':name', $name . '%');
+        return $this->db->single() ?: null;
+    }
+
+    public function getMunicipalityRecordByName($name, $provinceId = null) {
+        $name = trim((string)$name);
+        if ($name === '') return null;
+        if ($provinceId) {
+            $this->db->query("SELECT municipality_id, province_id, municipality_name FROM table_municipality WHERE municipality_name = :name AND province_id = :province_id LIMIT 1");
+            $this->db->bind(':province_id', $provinceId);
+        } else {
+            $this->db->query("SELECT municipality_id, province_id, municipality_name FROM table_municipality WHERE municipality_name = :name LIMIT 1");
+        }
+        $this->db->bind(':name', $name);
+        $row = $this->db->single() ?: null;
+        if ($row) {
+            return $row;
+        }
+
+        if ($provinceId) {
+            $this->db->query("SELECT municipality_id, province_id, municipality_name FROM table_municipality WHERE municipality_name LIKE :name AND province_id = :province_id LIMIT 1");
+            $this->db->bind(':province_id', $provinceId);
+        } else {
+            $this->db->query("SELECT municipality_id, province_id, municipality_name FROM table_municipality WHERE municipality_name LIKE :name LIMIT 1");
+        }
+        $this->db->bind(':name', $name . '%');
+        return $this->db->single() ?: null;
+    }
+
+    public function getBarangayRecordByName($name, $municipalityId = null) {
+        $name = trim((string)$name);
+        if ($name === '') return null;
+        if ($municipalityId) {
+            $this->db->query("SELECT barangay_id, municipality_id, barangay_name FROM table_barangay WHERE barangay_name = :name AND municipality_id = :municipality_id LIMIT 1");
+            $this->db->bind(':municipality_id', $municipalityId);
+        } else {
+            $this->db->query("SELECT barangay_id, municipality_id, barangay_name FROM table_barangay WHERE barangay_name = :name LIMIT 1");
+        }
+        $this->db->bind(':name', $name);
+        $row = $this->db->single() ?: null;
+        if ($row) {
+            return $row;
+        }
+
+        if ($municipalityId) {
+            $this->db->query("SELECT barangay_id, municipality_id, barangay_name FROM table_barangay WHERE barangay_name LIKE :name AND municipality_id = :municipality_id LIMIT 1");
+            $this->db->bind(':municipality_id', $municipalityId);
+        } else {
+            $this->db->query("SELECT barangay_id, municipality_id, barangay_name FROM table_barangay WHERE barangay_name LIKE :name LIMIT 1");
+        }
+        $this->db->bind(':name', $name . '%');
+        return $this->db->single() ?: null;
+    }
 }

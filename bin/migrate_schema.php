@@ -110,6 +110,19 @@ try {
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
     ", "ensure `audit_log`");
 
+    $exec("
+        CREATE TABLE IF NOT EXISTS salary_schedules (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            year INT NOT NULL,
+            salary_grade INT NOT NULL,
+            step TINYINT NOT NULL,
+            basic_salary DECIMAL(12,2) NULL,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            UNIQUE KEY uniq_salary_schedule (year, salary_grade, step)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+    ", "ensure `salary_schedules`");
+
     // Ensure leave_applications has expected status values used by code.
     if ($tableExists('leave_applications') && $columnExists('leave_applications', 'status')) {
         $exec("
@@ -117,6 +130,36 @@ try {
             MODIFY COLUMN status ENUM('pending','reviewed','approved','disapproved','cancelled','rejected')
             DEFAULT 'pending'
         ", "extend `leave_applications.status` enum");
+    }
+
+    if ($tableExists('leave_applications') && $columnExists('leave_applications', 'leave_type')) {
+        $exec("
+            ALTER TABLE leave_applications
+            MODIFY COLUMN leave_type ENUM(
+                'vacation',
+                'mandatory_forced',
+                'sick',
+                'maternity',
+                'paternity',
+                'special_privilege',
+                'solo_parent',
+                'study',
+                'vawc',
+                'rehabilitation',
+                'special_leave_benefits_for_women',
+                'special_emergency',
+                'adoption',
+                'monetization',
+                'terminal'
+            ) NOT NULL
+        ", "extend `leave_applications.leave_type` enum");
+    }
+
+    if ($tableExists('employees') && !$columnExists('employees', 'salary_step')) {
+        $exec("
+            ALTER TABLE employees
+            ADD COLUMN salary_step TINYINT NOT NULL DEFAULT 1 AFTER position_id
+        ", "add `employees.salary_step`");
     }
 
     // Ensure personal_data_sheet has expected status values including locked.

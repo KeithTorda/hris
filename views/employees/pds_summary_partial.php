@@ -104,11 +104,43 @@ $trueGov = $true_sections['government_id'] ?? null;
                     <dl class="space-y-3">
                         <div class="border-b border-gray-100 dark:border-gray-700 pb-1">
                             <dt class="text-xs text-gray-500">Residential Address</dt>
-                            <dd class="text-sm font-medium text-gray-900 dark:text-white"><?= escape($pds->residential_address ?? 'N/A') ?>, <?= escape($pds->res_barangay ?? '') ?>, <?= escape($pds->res_municipality ?? '') ?>, <?= escape($pds->res_province ?? '') ?></dd>
+                            <dd class="text-sm font-medium text-gray-900 dark:text-white">
+                                <?php 
+                                    $resParts = array_filter([
+                                        $trueAddresses['Residential']->house_block_lot_no ?? null,
+                                        $trueAddresses['Residential']->street ?? null,
+                                        $trueAddresses['Residential']->subdivision_village ?? null,
+                                        $pds->residential_address ?? null
+                                    ]);
+                                    echo escape(implode(', ', array_unique($resParts)) ?: 'N/A');
+                                ?>, 
+                                <?= escape($pds->res_barangay ?? '') ?>, 
+                                <?= escape($pds->res_municipality ?? '') ?>, 
+                                <?= escape($pds->res_province ?? '') ?>
+                                <?php if(!empty($trueAddresses['Residential']->zip_code)): ?>
+                                    <span class="text-xs font-bold text-primary-600 dark:text-primary-400 ml-1">ZIP: <?= escape($trueAddresses['Residential']->zip_code) ?></span>
+                                <?php endif; ?>
+                            </dd>
                         </div>
                         <div class="border-b border-gray-100 dark:border-gray-700 pb-1">
                             <dt class="text-xs text-gray-500">Permanent Address</dt>
-                            <dd class="text-sm font-medium text-gray-900 dark:text-white"><?= escape($pds->permanent_address ?? 'N/A') ?>, <?= escape($pds->perm_barangay ?? '') ?>, <?= escape($pds->perm_municipality ?? '') ?>, <?= escape($pds->perm_province ?? '') ?></dd>
+                            <dd class="text-sm font-medium text-gray-900 dark:text-white">
+                                <?php 
+                                    $permParts = array_filter([
+                                        $trueAddresses['Permanent']->house_block_lot_no ?? null,
+                                        $trueAddresses['Permanent']->street ?? null,
+                                        $trueAddresses['Permanent']->subdivision_village ?? null,
+                                        $pds->permanent_address ?? null
+                                    ]);
+                                    echo escape(implode(', ', array_unique($permParts)) ?: 'N/A');
+                                ?>, 
+                                <?= escape($pds->perm_barangay ?? '') ?>, 
+                                <?= escape($pds->perm_municipality ?? '') ?>, 
+                                <?= escape($pds->perm_province ?? '') ?>
+                                <?php if(!empty($trueAddresses['Permanent']->zip_code)): ?>
+                                    <span class="text-xs font-bold text-primary-600 dark:text-primary-400 ml-1">ZIP: <?= escape($trueAddresses['Permanent']->zip_code) ?></span>
+                                <?php endif; ?>
+                            </dd>
                         </div>
                         <div class="flex justify-between border-b border-gray-100 dark:border-gray-700 pb-1">
                             <dt class="text-sm text-gray-500">Telephone / Mobile</dt>

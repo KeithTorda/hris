@@ -7,12 +7,7 @@
             <h1 class="text-2xl font-semibold text-gray-900 sm:text-3xl dark:text-white">Register Personal Data Sheet</h1>
             <p class="text-sm text-gray-500 dark:text-gray-400 mt-1">CS Form No. 212 (Revised 2025). WARNING: Any misrepresentation made in this document shall cause the filing of administrative/criminal case(s) against the person concerned.</p>
         </div>
-        <div>
-            <button type="button" id="toggleEditBtn" class="text-white bg-yellow-500 hover:bg-yellow-600 focus:ring-4 focus:ring-yellow-300 font-medium rounded-lg text-sm px-5 py-2.5 dark:focus:ring-yellow-900 flex items-center shadow-sm transition-all focus:outline-none">
-                <i class="fa-solid fa-lock mr-2" id="toggleEditIcon"></i>
-                <span id="toggleEditText">Unlock Form to Edit</span>
-            </button>
-        </div>
+
     </div>
 </div>
 
@@ -227,7 +222,123 @@ $getStepLink = function($step) use ($pds_step_base) {
     <?php $trueSections = $true_sections ?? []; ?>
     <?php $trueQuestionnaire = $trueSections['questionnaire'] ?? null; ?>
     <?php $trueGovId = $trueSections['government_id'] ?? null; ?>
+    <?php $trueAddresses = $trueSections['addresses'] ?? ['Residential' => null, 'Permanent' => null]; ?>
+    <?php $truePerson = $trueSections['person'] ?? null; ?>
+    <?php $trueCitizenship = $trueSections['citizenship'] ?? null; ?>
+    <?php $trueSpouse = $trueSections['spouse'] ?? null; ?>
+    <?php $trueFather = $trueSections['father'] ?? null; ?>
+    <?php $trueMother = $trueSections['mother'] ?? null; ?>
+    <?php $trueChildren = $trueSections['children'] ?? []; ?>
+    <?php $trueEducationRows = $trueSections['education'] ?? []; ?>
+    <?php $trueCivilRows = $trueSections['civil_service'] ?? []; ?>
+    <?php $trueWorkRows = $trueSections['work_experience'] ?? []; ?>
+    <?php $trueVolRows = $trueSections['voluntary_work'] ?? []; ?>
+    <?php $trueLearningRows = $trueSections['learning_development'] ?? []; ?>
+    <?php $trueSkills = $trueSections['skills'] ?? []; ?>
+    <?php $trueDistinctions = $trueSections['distinctions'] ?? []; ?>
+    <?php $trueMemberships = $trueSections['memberships'] ?? []; ?>
+    <?php $trueReferences = $trueSections['references'] ?? []; ?>
+    <?php $resAddress = $trueAddresses['Residential'] ?? null; ?>
+    <?php $permAddress = $trueAddresses['Permanent'] ?? null; ?>
     <?php
+        $stripLocalityTokens = static function ($value, array $localityTokens = []): string {
+            $clean = trim((string)($value ?? ''));
+            if ($clean === '') {
+                return '';
+            }
+
+            $tokens = array_values(array_filter(array_map(static function ($token) {
+                return trim((string)$token);
+            }, $localityTokens), static function ($token) {
+                return $token !== '';
+            }));
+
+            $expandedTokens = [];
+            foreach ($tokens as $token) {
+                $expandedTokens[] = $token;
+                $simplified = trim((string)preg_replace('/\s*\([^)]*\)/', '', $token));
+                if ($simplified !== '' && strcasecmp($simplified, $token) !== 0) {
+                    $expandedTokens[] = $simplified;
+                }
+            }
+            $tokens = array_values(array_unique($expandedTokens));
+
+            usort($tokens, static function ($a, $b) {
+                return strlen($b) <=> strlen($a);
+            });
+
+            foreach ($tokens as $token) {
+                $pattern = '/(^|[\s,])' . preg_quote($token, '/') . '(?=$|[\s,])/iu';
+                $clean = preg_replace($pattern, '$1', $clean);
+            }
+
+            $clean = preg_replace('/\s*,\s*/', ', ', (string)$clean);
+            $clean = preg_replace('/\s{2,}/', ' ', (string)$clean);
+            return trim((string)$clean, " ,");
+        };
+
+        $splitLegacyAddress = static function ($value, array $localityTokens = []) use ($stripLocalityTokens): array {
+            $text = trim((string)($value ?? ''));
+            if ($text === '') {
+                return ['', '', ''];
+            }
+
+            $text = $stripLocalityTokens($text, $localityTokens);
+            if ($text === '') {
+                return ['', '', ''];
+            }
+
+            $parts = array_values(array_filter(array_map('trim', preg_split('/,/', $text)), static function ($part) {
+                return $part !== '';
+            }));
+
+            if (count($parts) === 1) {
+                return ['', $parts[0], ''];
+            }
+
+            return [
+                $parts[0] ?? '',
+                $parts[1] ?? '',
+                implode(', ', array_slice($parts, 2)),
+            ];
+        };
+
+        [$legacyResHouseBlock, $legacyResStreet, $legacyResSubdivision] = $splitLegacyAddress(
+            $pds->residential_address ?? null,
+            [
+                $resAddress->barangay ?? null,
+                $pds->res_barangay ?? null,
+                $resAddress->city_municipality ?? null,
+                $pds->res_municipality ?? null,
+                $resAddress->province ?? null,
+                $pds->res_province ?? null,
+            ]
+        );
+        [$legacyPermHouseBlock, $legacyPermStreet, $legacyPermSubdivision] = $splitLegacyAddress(
+            $pds->permanent_address ?? null,
+            [
+                $permAddress->barangay ?? null,
+                $pds->perm_barangay ?? null,
+                $permAddress->city_municipality ?? null,
+                $pds->perm_municipality ?? null,
+                $permAddress->province ?? null,
+                $pds->perm_province ?? null,
+            ]
+        );
+
+        $resHouseBlockValue = $resAddress->house_block_lot_no ?? $legacyResHouseBlock;
+        $resStreetValue = $resAddress->street ?? $legacyResStreet;
+        $resSubdivisionValue = $resAddress->subdivision_village ?? $legacyResSubdivision;
+        $permHouseBlockValue = $permAddress->house_block_lot_no ?? $legacyPermHouseBlock;
+        $permStreetValue = $permAddress->street ?? $legacyPermStreet;
+        $permSubdivisionValue = $permAddress->subdivision_village ?? $legacyPermSubdivision;
+        $resSpecificTextareaValue = trim(implode(', ', array_filter([$legacyResHouseBlock, $legacyResStreet, $legacyResSubdivision], static function ($part) {
+            return trim((string)$part) !== '';
+        })));
+        $permSpecificTextareaValue = trim(implode(', ', array_filter([$legacyPermHouseBlock, $legacyPermStreet, $legacyPermSubdivision], static function ($part) {
+            return trim((string)$part) !== '';
+        })));
+
         $splitOrgNameAddress = static function ($row): array {
             if (!$row) {
                 return ['', ''];
@@ -244,6 +355,31 @@ $getStepLink = function($step) use ($pds_step_base) {
             }
             return [trim((string)($org ?? '')), trim((string)($addr ?? ''))];
         };
+
+        $personSurname = $pds->surname ?? $truePerson->surname ?? '';
+        $personFirstName = $pds->first_name ?? $truePerson->first_name ?? '';
+        $personMiddleName = $pds->middle_name ?? $truePerson->middle_name ?? '';
+        $personNameExtension = $pds->name_extension ?? $truePerson->name_extension ?? '';
+        $personDateOfBirth = $pds->date_of_birth ?? $truePerson->date_of_birth ?? '';
+        $personPlaceOfBirth = $pds->place_of_birth ?? $truePerson->place_of_birth ?? '';
+        $personSex = $pds->sex ?? $truePerson->sex_at_birth ?? '';
+        $personCivilStatus = $pds->civil_status ?? $truePerson->civil_status ?? '';
+        $personCivilStatusOthers = $truePerson->civil_status_others ?? '';
+        $personHeight = $pds->height ?? $truePerson->height_m ?? '';
+        $personWeight = $pds->weight ?? $truePerson->weight_kg ?? '';
+        $personBloodType = $pds->blood_type ?? $truePerson->blood_type ?? '';
+        $personTelephone = $pds->telephone_no ?? $truePerson->telephone_no ?? '';
+        $personMobile = $pds->mobile_no ?? $truePerson->mobile_no ?? '';
+        $personEmail = $pds->email_address ?? $truePerson->email_address ?? '';
+        $citizenshipLegacyValue = $pds->citizenship ?? '';
+        $resRegionId = $pds->res_region_id ?? '';
+        $resProvinceId = $pds->res_province_id ?? '';
+        $resMunicipalityId = $pds->res_municipality_id ?? '';
+        $resBarangayId = $pds->res_barangay_id ?? '';
+        $permRegionId = $pds->perm_region_id ?? '';
+        $permProvinceId = $pds->perm_province_id ?? '';
+        $permMunicipalityId = $pds->perm_municipality_id ?? '';
+        $permBarangayId = $pds->perm_barangay_id ?? '';
     ?>
 
     <?php if ($current_step == 1): ?>
@@ -255,35 +391,35 @@ $getStepLink = function($step) use ($pds_step_base) {
             <!-- Surname -->
             <div class="md:col-span-4">
                 <label class="block mb-2 text-sm font-bold text-gray-900 dark:text-white">1. Surname</label>
-                <input type="text" name="surname" value="<?= isset($pds) ? escape($pds->surname) : '' ?>" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-primary-500 focus:border-primary-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white dark:focus:ring-primary-500 dark:focus:border-primary-500 uppercase" required>
+                <input type="text" name="surname" value="<?= escape($personSurname) ?>" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-primary-500 focus:border-primary-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white dark:focus:ring-primary-500 dark:focus:border-primary-500 uppercase" required>
             </div>
 
             <!-- First Name -->
             <div class="md:col-span-2">
                 <label class="block mb-2 text-sm font-bold text-gray-900 dark:text-white">First Name</label>
-                <input type="text" name="first_name" value="<?= isset($pds) ? escape($pds->first_name) : '' ?>" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-primary-500 focus:border-primary-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white dark:focus:ring-primary-500 dark:focus:border-primary-500 uppercase" required>
+                <input type="text" name="first_name" value="<?= escape($personFirstName) ?>" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-primary-500 focus:border-primary-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white dark:focus:ring-primary-500 dark:focus:border-primary-500 uppercase" required>
             </div>
 
             <!-- Middle Name -->
             <div class="md:col-span-1">
                 <label class="block mb-2 text-sm font-medium text-gray-900 dark:text-white">Middle Name</label>
-                <input type="text" name="middle_name" value="<?= isset($pds) ? escape($pds->middle_name) : '' ?>" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-primary-500 focus:border-primary-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white dark:focus:ring-primary-500 dark:focus:border-primary-500 uppercase">
+                <input type="text" name="middle_name" value="<?= escape($personMiddleName) ?>" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-primary-500 focus:border-primary-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white dark:focus:ring-primary-500 dark:focus:border-primary-500 uppercase">
             </div>
 
             <!-- Name Extension -->
             <div class="md:col-span-1">
                 <label class="block mb-2 text-sm text-gray-900 dark:text-white">Name Extension (JR., SR)</label>
-                <input type="text" name="name_extension" value="<?= isset($pds) ? escape($pds->name_extension) : '' ?>" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-primary-500 focus:border-primary-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white dark:focus:ring-primary-500 dark:focus:border-primary-500 uppercase">
+                <input type="text" name="name_extension" value="<?= escape($personNameExtension) ?>" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-primary-500 focus:border-primary-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white dark:focus:ring-primary-500 dark:focus:border-primary-500 uppercase">
             </div>
 
             <!-- Birth & Place -->
             <div class="md:col-span-2">
                 <label class="block mb-2 text-sm font-bold text-gray-900 dark:text-white">2. Date of Birth</label>
-                <input type="text" data-date-dmy="1" name="date_of_birth" value="<?= isset($pds) ? escape($pds->date_of_birth) : '' ?>" placeholder="DD/MM/YYYY" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-primary-500 focus:border-primary-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white dark:focus:ring-primary-500 dark:focus:border-primary-500" required>
+                <input type="text" data-date-dmy="1" name="date_of_birth" value="<?= escape($personDateOfBirth) ?>" placeholder="DD/MM/YYYY" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-primary-500 focus:border-primary-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white dark:focus:ring-primary-500 dark:focus:border-primary-500" required>
             </div>
             <div class="md:col-span-2">
                 <label class="block mb-2 text-sm font-bold text-gray-900 dark:text-white">3. Place of Birth</label>
-                <input type="text" name="place_of_birth" value="<?= isset($pds) ? escape($pds->place_of_birth) : '' ?>" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-primary-500 focus:border-primary-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white dark:focus:ring-primary-500 dark:focus:border-primary-500" required>
+                <input type="text" name="place_of_birth" value="<?= escape($personPlaceOfBirth) ?>" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-primary-500 focus:border-primary-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white dark:focus:ring-primary-500 dark:focus:border-primary-500" required>
             </div>
 
             <!-- Sex & Civil Status -->
@@ -291,11 +427,11 @@ $getStepLink = function($step) use ($pds_step_base) {
                 <label class="block mb-2 text-sm font-bold text-gray-900 dark:text-white">4. Sex at Birth</label>
                 <div class="flex flex-wrap items-center gap-3 mt-3">
                     <div class="flex items-center">
-                        <input type="radio" value="Male" name="sex" <?= (($pds?->sex ?? $truePerson?->sex_at_birth ?? '') === 'Male') ? 'checked' : '' ?> class="w-4 h-4 text-primary-600 bg-gray-100 border-gray-300 focus:ring-primary-500 dark:focus:ring-primary-600 dark:ring-offset-gray-800 focus:ring-2 dark:bg-gray-700 dark:border-gray-600">
+                        <input type="radio" value="Male" name="sex" <?= ($personSex === 'Male') ? 'checked' : '' ?> class="w-4 h-4 text-primary-600 bg-gray-100 border-gray-300 focus:ring-primary-500 dark:focus:ring-primary-600 dark:ring-offset-gray-800 focus:ring-2 dark:bg-gray-700 dark:border-gray-600">
                         <label class="ms-2 text-sm font-medium text-gray-900 dark:text-gray-300">Male</label>
                     </div>
                     <div class="flex items-center">
-                        <input type="radio" value="Female" name="sex" <?= (($pds?->sex ?? $truePerson?->sex_at_birth ?? '') === 'Female') ? 'checked' : '' ?> class="w-4 h-4 text-primary-600 bg-gray-100 border-gray-300 focus:ring-primary-500 dark:focus:ring-primary-600 dark:ring-offset-gray-800 focus:ring-2 dark:bg-gray-700 dark:border-gray-600">
+                        <input type="radio" value="Female" name="sex" <?= ($personSex === 'Female') ? 'checked' : '' ?> class="w-4 h-4 text-primary-600 bg-gray-100 border-gray-300 focus:ring-primary-500 dark:focus:ring-primary-600 dark:ring-offset-gray-800 focus:ring-2 dark:bg-gray-700 dark:border-gray-600">
                         <label class="ms-2 text-sm font-medium text-gray-900 dark:text-gray-300">Female</label>
                     </div>
                 </div>
@@ -304,7 +440,7 @@ $getStepLink = function($step) use ($pds_step_base) {
             <div class="md:col-span-1">
                 <label class="block mb-2 text-sm font-bold text-gray-900 dark:text-white">5. Civil Status</label>
                 <select name="civil_status" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-primary-500 focus:border-primary-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white dark:focus:ring-primary-500 dark:focus:border-primary-500">
-                    <?php $civilStatusValue = $pds?->civil_status ?? $truePerson?->civil_status ?? ''; ?>
+                    <?php $civilStatusValue = $personCivilStatus; ?>
                     <option value="">Select...</option>
                     <option value="Single" <?= ($civilStatusValue === 'Single') ? 'selected' : '' ?>>Single</option>
                     <option value="Married" <?= ($civilStatusValue === 'Married') ? 'selected' : '' ?>>Married</option>
@@ -316,7 +452,7 @@ $getStepLink = function($step) use ($pds_step_base) {
 
             <div class="md:col-span-2">
                 <label class="block mb-2 text-sm font-bold text-gray-900 dark:text-white">Civil Status (Others - specify)</label>
-                <input type="text" name="civil_status_others" value="<?= escape($truePerson?->civil_status_others ?? '') ?>" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-primary-500 focus:border-primary-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:text-white uppercase">
+                <input type="text" name="civil_status_others" value="<?= escape($personCivilStatusOthers) ?>" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-primary-500 focus:border-primary-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:text-white uppercase">
             </div>
 
             <!-- Citizenship & Vitals -->
@@ -341,19 +477,19 @@ $getStepLink = function($step) use ($pds_step_base) {
                     <label class="block mb-2 text-sm font-bold text-gray-900 dark:text-white">Country (if Dual)</label>
                     <input type="text" name="dual_citizenship_country" id="dual_citizenship_country" value="<?= escape($trueCitizenship->dual_citizenship_country ?? '') ?>" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-primary-500 focus:border-primary-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:text-white uppercase">
                 </div>
-                <input type="hidden" name="citizenship" id="citizenship_legacy" value="<?= isset($pds) ? escape($pds->citizenship) : '' ?>">
+                <input type="hidden" name="citizenship" id="citizenship_legacy" value="<?= escape($citizenshipLegacyValue) ?>">
             </div>
             <div class="md:col-span-1">
                 <label class="block mb-2 text-sm font-bold text-gray-900 dark:text-white">Height (m)</label>
-                <input type="text" name="height" value="<?= isset($pds) ? escape($pds->height) : '' ?>" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-primary-500 focus:border-primary-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white dark:focus:ring-primary-500 dark:focus:border-primary-500" placeholder="1.70">
+                <input type="text" name="height" value="<?= escape($personHeight) ?>" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-primary-500 focus:border-primary-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white dark:focus:ring-primary-500 dark:focus:border-primary-500" placeholder="1.70">
             </div>
             <div class="md:col-span-1">
                 <label class="block mb-2 text-sm font-bold text-gray-900 dark:text-white">Weight (kg)</label>
-                <input type="text" name="weight" value="<?= isset($pds) ? escape($pds->weight) : '' ?>" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-primary-500 focus:border-primary-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white dark:focus:ring-primary-500 dark:focus:border-primary-500" placeholder="70">
+                <input type="text" name="weight" value="<?= escape($personWeight) ?>" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-primary-500 focus:border-primary-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white dark:focus:ring-primary-500 dark:focus:border-primary-500" placeholder="70">
             </div>
             <div class="md:col-span-1">
                 <label class="block mb-2 text-sm font-bold text-gray-900 dark:text-white">Blood Type</label>
-                <input type="text" name="blood_type" value="<?= isset($pds) ? escape($pds->blood_type) : '' ?>" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-primary-500 focus:border-primary-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white dark:focus:ring-primary-500 dark:focus:border-primary-500 uppercase" placeholder="O+">
+                <input type="text" name="blood_type" value="<?= escape($personBloodType) ?>" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-primary-500 focus:border-primary-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white dark:focus:ring-primary-500 dark:focus:border-primary-500 uppercase" placeholder="O+">
             </div>
 
             <!-- Identifiers Grid -->
@@ -416,15 +552,15 @@ $getStepLink = function($step) use ($pds_step_base) {
                 <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-4">
                     <div>
                         <label class="block mb-2 text-xs font-bold text-gray-700 dark:text-gray-300 uppercase">House / Block / Lot No.</label>
-                        <input type="text" id="res_house_block_lot_no" name="res_house_block_lot_no" value="<?= escape($resAddress->house_block_lot_no ?? '') ?>" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-primary-500 focus:border-primary-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:text-white">
+                        <input type="text" id="res_house_block_lot_no" name="res_house_block_lot_no" value="<?= escape($resHouseBlockValue ?? '') ?>" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-primary-500 focus:border-primary-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:text-white">
                     </div>
                     <div>
                         <label class="block mb-2 text-xs font-bold text-gray-700 dark:text-gray-300 uppercase">Street</label>
-                        <input type="text" id="res_street" name="res_street" value="<?= escape($resAddress->street ?? '') ?>" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-primary-500 focus:border-primary-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:text-white">
+                        <input type="text" id="res_street" name="res_street" value="<?= escape($resStreetValue ?? '') ?>" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-primary-500 focus:border-primary-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:text-white">
                     </div>
                     <div>
                         <label class="block mb-2 text-xs font-bold text-gray-700 dark:text-gray-300 uppercase">Subdivision / Village</label>
-                        <input type="text" id="res_subdivision_village" name="res_subdivision_village" value="<?= escape($resAddress->subdivision_village ?? '') ?>" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-primary-500 focus:border-primary-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:text-white">
+                        <input type="text" id="res_subdivision_village" name="res_subdivision_village" value="<?= escape($resSubdivisionValue ?? '') ?>" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-primary-500 focus:border-primary-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:text-white">
                     </div>
                     <div>
                         <label class="block mb-2 text-xs font-bold text-gray-700 dark:text-gray-300 uppercase">ZIP Code</label>
@@ -432,8 +568,8 @@ $getStepLink = function($step) use ($pds_step_base) {
                     </div>
                 </div>
                 <div class="md:col-span-4">
-                    <label class="block mb-2 text-xs font-bold text-gray-700 dark:text-gray-300 uppercase">House/Block/Lot No., Street, Subdivision</label>
-                    <textarea id="residential_address" name="residential_address" rows="2" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-primary-500 focus:border-primary-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:text-white" placeholder="Specific house info..."><?= isset($pds) ? escape($pds->residential_address) : '' ?></textarea>
+                    <label class="block mb-2 text-xs font-bold text-gray-700 dark:text-gray-300 uppercase">Specific Address Notes (Optional)</label>
+                    <textarea id="residential_address" name="residential_address" rows="2" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-primary-500 focus:border-primary-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:text-white" placeholder="Optional notes only; not used for Barangay/City/Province..."><?= escape($resSpecificTextareaValue ?? '') ?></textarea>
                 </div>
             </div>
 
@@ -475,15 +611,15 @@ $getStepLink = function($step) use ($pds_step_base) {
                 <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-4">
                     <div>
                         <label class="block mb-2 text-xs font-bold text-gray-700 dark:text-gray-300 uppercase">House / Block / Lot No.</label>
-                        <input type="text" id="perm_house_block_lot_no" name="perm_house_block_lot_no" value="<?= escape($permAddress->house_block_lot_no ?? '') ?>" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-primary-500 focus:border-primary-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:text-white">
+                        <input type="text" id="perm_house_block_lot_no" name="perm_house_block_lot_no" value="<?= escape($permHouseBlockValue ?? '') ?>" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-primary-500 focus:border-primary-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:text-white">
                     </div>
                     <div>
                         <label class="block mb-2 text-xs font-bold text-gray-700 dark:text-gray-300 uppercase">Street</label>
-                        <input type="text" id="perm_street" name="perm_street" value="<?= escape($permAddress->street ?? '') ?>" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-primary-500 focus:border-primary-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:text-white">
+                        <input type="text" id="perm_street" name="perm_street" value="<?= escape($permStreetValue ?? '') ?>" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-primary-500 focus:border-primary-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:text-white">
                     </div>
                     <div>
                         <label class="block mb-2 text-xs font-bold text-gray-700 dark:text-gray-300 uppercase">Subdivision / Village</label>
-                        <input type="text" id="perm_subdivision_village" name="perm_subdivision_village" value="<?= escape($permAddress->subdivision_village ?? '') ?>" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-primary-500 focus:border-primary-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:text-white">
+                        <input type="text" id="perm_subdivision_village" name="perm_subdivision_village" value="<?= escape($permSubdivisionValue ?? '') ?>" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-primary-500 focus:border-primary-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:text-white">
                     </div>
                     <div>
                         <label class="block mb-2 text-xs font-bold text-gray-700 dark:text-gray-300 uppercase">ZIP Code</label>
@@ -491,23 +627,23 @@ $getStepLink = function($step) use ($pds_step_base) {
                     </div>
                 </div>
                 <div class="md:col-span-4">
-                    <label class="block mb-2 text-xs font-bold text-gray-700 dark:text-gray-300 uppercase">House/Block/Lot No., Street, Subdivision</label>
-                    <textarea id="permanent_address" name="permanent_address" rows="2" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-primary-500 focus:border-primary-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:text-white" placeholder="Specific house info..."><?= isset($pds) ? escape($pds->permanent_address) : '' ?></textarea>
+                    <label class="block mb-2 text-xs font-bold text-gray-700 dark:text-gray-300 uppercase">Specific Address Notes (Optional)</label>
+                    <textarea id="permanent_address" name="permanent_address" rows="2" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-primary-500 focus:border-primary-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:text-white" placeholder="Optional notes only; not used for Barangay/City/Province..."><?= escape($permSpecificTextareaValue ?? '') ?></textarea>
                 </div>
             </div>
 
             <!-- Contact Info Blocks -->
             <div class="md:col-span-1">
                 <label class="block mb-2 text-sm font-bold text-gray-900 dark:text-white">Telephone No.</label>
-                <input type="text" name="telephone_no" value="<?= isset($pds) ? escape($pds->telephone_no) : '' ?>" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-primary-500 focus:border-primary-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white dark:focus:ring-primary-500 dark:focus:border-primary-500">
+                <input type="text" name="telephone_no" value="<?= escape($personTelephone) ?>" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-primary-500 focus:border-primary-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white dark:focus:ring-primary-500 dark:focus:border-primary-500">
             </div>
             <div class="md:col-span-1">
                 <label class="block mb-2 text-sm font-bold text-gray-900 dark:text-white">Mobile No.</label>
-                <input type="text" name="mobile_no" value="<?= isset($pds) ? escape($pds->mobile_no) : '' ?>" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-primary-500 focus:border-primary-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white dark:focus:ring-primary-500 dark:focus:border-primary-500">
+                <input type="text" name="mobile_no" value="<?= escape($personMobile) ?>" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-primary-500 focus:border-primary-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white dark:focus:ring-primary-500 dark:focus:border-primary-500">
             </div>
             <div class="md:col-span-2">
                 <label class="block mb-2 text-sm font-bold text-gray-900 dark:text-white">E-mail Address (if any)</label>
-                <input type="email" name="email_address" value="<?= isset($pds) ? escape($pds->email_address) : '' ?>" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-primary-500 focus:border-primary-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white dark:focus:ring-primary-500 dark:focus:border-primary-500" placeholder="name@example.com">
+                <input type="email" name="email_address" value="<?= escape($personEmail) ?>" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-primary-500 focus:border-primary-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white dark:focus:ring-primary-500 dark:focus:border-primary-500" placeholder="name@example.com">
             </div>
         </div>
 
@@ -609,9 +745,9 @@ $getStepLink = function($step) use ($pds_step_base) {
                             const items = await fetchJson(`${BASE_URL}/locations/${type}/${id}`);
 
                             let preselected = '';
-                            if (type === 'provinces')     preselected = pfx === 'res' ? '<?= $pds?->res_province_id     ?? '' ?>' : '<?= $pds?->perm_province_id     ?? '' ?>';
-                            if (type === 'municipalities') preselected = pfx === 'res' ? '<?= $pds?->res_municipality_id  ?? '' ?>' : '<?= $pds?->perm_municipality_id  ?? '' ?>';
-                            if (type === 'barangays')     preselected = pfx === 'res' ? '<?= $pds?->res_barangay_id      ?? '' ?>' : '<?= $pds?->perm_barangay_id      ?? '' ?>';
+                            if (type === 'provinces')     preselected = pfx === 'res' ? '<?= $resProvinceId ?>' : '<?= $permProvinceId ?>';
+                            if (type === 'municipalities') preselected = pfx === 'res' ? '<?= $resMunicipalityId ?>' : '<?= $permMunicipalityId ?>';
+                            if (type === 'barangays')     preselected = pfx === 'res' ? '<?= $resBarangayId ?>' : '<?= $permBarangayId ?>';
 
                             const kp = keyMap[type];
                             populateSelect(target, items, kp + '_id', kp + '_name', preselected);
@@ -626,8 +762,8 @@ $getStepLink = function($step) use ($pds_step_base) {
                     try {
                         const regions = await fetchJson(`${BASE_URL}/locations/regions`);
 
-                        const resPreset  = '<?= $pds?->res_region_id  ?? '' ?>';
-                        const permPreset = '<?= $pds?->perm_region_id ?? '' ?>';
+                        const resPreset  = '<?= $resRegionId ?>';
+                        const permPreset = '<?= $permRegionId ?>';
 
                         populateSelect(resRegion,  regions, 'region_id', 'region_name', resPreset);
                         populateSelect(permRegion, regions, 'region_id', 'region_name', permPreset);
@@ -708,6 +844,8 @@ $getStepLink = function($step) use ($pds_step_base) {
                         if (sameAs.checked) setTimeout(syncPermanentFromResidential, 300);
                     });
                 });
+
+
 
                 function syncLegacyCitizenship() {
                     if (!citizenshipLegacy || !citizenshipType) return;
@@ -1583,58 +1721,6 @@ $getStepLink = function($step) use ($pds_step_base) {
             const form = document.querySelector('form');
             if (!form) return;
 
-            // Form Locking Logic
-            const toggleEditBtn = document.getElementById('toggleEditBtn');
-            const toggleEditIcon = document.getElementById('toggleEditIcon');
-            const toggleEditText = document.getElementById('toggleEditText');
-            let isFormLocked = true; // Default to locked
-
-            const formElementsToLock = form.querySelectorAll('input, select, textarea, button[type="submit"], button.dynamic-add-row, button.remove-row-btn');
-
-            function updateFormLockState() {
-                formElementsToLock.forEach(el => {
-                    // Don't lock the global unlock toggle itself if it happens to be in the form
-                    if (el === toggleEditBtn) return;
-                    
-                    if (isFormLocked) {
-                        el.setAttribute('disabled', 'disabled');
-                        // Add visual cue for disabled state on custom buttons
-                        if (el.tagName === 'BUTTON') {
-                            el.classList.add('opacity-50', 'cursor-not-allowed');
-                        }
-                    } else {
-                        el.removeAttribute('disabled');
-                        if (el.tagName === 'BUTTON') {
-                            el.classList.remove('opacity-50', 'cursor-not-allowed');
-                        }
-                    }
-                });
-
-                if (isFormLocked) {
-                    toggleEditIcon.classList.remove('fa-lock-open');
-                    toggleEditIcon.classList.add('fa-lock');
-                    toggleEditText.textContent = 'Unlock Form to Edit';
-                    toggleEditBtn.classList.remove('bg-green-600', 'hover:bg-green-700', 'focus:ring-green-300');
-                    toggleEditBtn.classList.add('bg-yellow-500', 'hover:bg-yellow-600', 'focus:ring-yellow-300');
-                } else {
-                    toggleEditIcon.classList.remove('fa-lock');
-                    toggleEditIcon.classList.add('fa-lock-open');
-                    toggleEditText.textContent = 'Lock Form (Read Only)';
-                    toggleEditBtn.classList.remove('bg-yellow-500', 'hover:bg-yellow-600', 'focus:ring-yellow-300');
-                    toggleEditBtn.classList.add('bg-green-600', 'hover:bg-green-700', 'focus:ring-green-300');
-                }
-            }
-
-            if (toggleEditBtn) {
-                toggleEditBtn.addEventListener('click', () => {
-                    isFormLocked = !isFormLocked;
-                    updateFormLockState();
-                });
-                
-                // Initialize lock state on load
-                updateFormLockState();
-            }
-
             const STORAGE_KEY = `pds_step_${currentStep}_data`;
             let inclusiveModeCounter = 0;
 
@@ -1848,6 +1934,10 @@ $getStepLink = function($step) use ($pds_step_base) {
 
             // Handle Final Submission Confirmation
             form.addEventListener('submit', function(e) {
+                if (typeof sameAs !== 'undefined' && sameAs && sameAs.checked) {
+                    syncPermanentFromResidential();
+                }
+
                 form.querySelectorAll('.inclusive-to-switch').forEach((wrapper) => {
                     const active = wrapper.querySelector('.inclusive-to-mode:checked');
                     const mode = active ? active.value : 'date';
@@ -1889,6 +1979,7 @@ $getStepLink = function($step) use ($pds_step_base) {
                             <?php else: ?>
                                 this.submit();
                             <?php endif; ?>
+
                         }
                     });
                 } else {

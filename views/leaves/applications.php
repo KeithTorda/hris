@@ -1,15 +1,23 @@
 <div class="mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
     <div>
         <h1 class="text-2xl font-semibold text-gray-900 sm:text-3xl dark:text-white">Leave Applications</h1>
-        <p class="text-sm text-gray-500 dark:text-gray-400 mt-1">Review and process submitted leave requests.</p>
+        <p class="text-sm text-gray-500 dark:text-gray-400 mt-1"><?= hasRole('client') ? 'Your leave requests are submitted manually to HR. This page is for viewing status only.' : 'Review and process submitted leave requests.' ?></p>
     </div>
 
-    <div class="flex items-center space-x-3">
-        <a href="<?= url('leave-applications/create') ?>" class="text-white bg-primary-600 hover:bg-primary-700 focus:ring-4 focus:ring-primary-300 font-medium rounded-lg text-sm px-5 py-2.5 dark:bg-primary-600 dark:hover:bg-primary-700 focus:outline-none dark:focus:ring-primary-800 transition-colors shadow-sm inline-flex items-center">
-            <i class="fa-solid fa-file-export mr-2"></i> File Form 6 (Leave)
-        </a>
-    </div>
+    <?php if (!hasRole('client')): ?>
+        <div class="flex items-center space-x-3">
+            <a href="<?= url('leave-applications/create') ?>" class="text-white bg-primary-600 hover:bg-primary-700 focus:ring-4 focus:ring-primary-300 font-medium rounded-lg text-sm px-5 py-2.5 dark:bg-primary-600 dark:hover:bg-primary-700 focus:outline-none dark:focus:ring-primary-800 transition-colors shadow-sm inline-flex items-center">
+                <i class="fa-solid fa-file-export mr-2"></i> File Form 6 (Leave)
+            </a>
+        </div>
+    <?php endif; ?>
 </div>
+
+<?php if (hasRole('client')): ?>
+    <div class="mb-4 rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-800 dark:border-blue-900/50 dark:bg-blue-900/20 dark:text-blue-300">
+        Leave filing is handled manually by HR. Use this page only to check the status of leave records already encoded by HR.
+    </div>
+<?php endif; ?>
 
 <?php
 $statusBadge = function ($status) {
@@ -39,7 +47,8 @@ foreach (($applications ?? []) as $app) {
     $canApprove = hasRole('admin') && in_array($status, ['reviewed', 'pending'], true);
     $canDisapprove = hasRole('admin') && in_array($status, ['reviewed', 'pending'], true);
     $actionHtml = '<div class="flex space-x-2">';
-    $actionHtml .= '<button data-modal-target="reviewFormModal-' . (int)$app->id . '" data-modal-toggle="reviewFormModal-' . (int)$app->id . '" class="text-white bg-blue-600 hover:bg-blue-700 font-medium rounded-lg text-sm px-3 py-1.5 transition"><i class="fa-solid fa-magnifying-glass mr-1"></i> Review</button>';
+    $actionLabel = hasRole('client') ? 'View' : 'Review';
+    $actionHtml .= '<button data-modal-target="reviewFormModal-' . (int)$app->id . '" data-modal-toggle="reviewFormModal-' . (int)$app->id . '" class="text-white bg-blue-600 hover:bg-blue-700 font-medium rounded-lg text-sm px-3 py-1.5 transition"><i class="fa-solid fa-magnifying-glass mr-1"></i> ' . $actionLabel . '</button>';
     if ($canReview) {
         $actionHtml .= '<button data-modal-target="reviewSubmitModal-' . (int)$app->id . '" data-modal-toggle="reviewSubmitModal-' . (int)$app->id . '" class="text-white bg-indigo-600 hover:bg-indigo-700 font-medium rounded-lg text-sm px-3 py-1.5 transition" title="Mark as Reviewed"><i class="fa-solid fa-user-check"></i></button>';
     }

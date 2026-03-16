@@ -367,7 +367,7 @@ class PersonalDataSheet {
         $this->db->bind(':person_id', $personId);
         foreach ($this->db->resultSet() as $row) {
             $type = (string)($row->address_type ?? '');
-            if (isset($sections['addresses'][$type])) {
+            if (array_key_exists($type, $sections['addresses'])) {
                 $sections['addresses'][$type] = $row;
             }
         }
@@ -1059,10 +1059,7 @@ class PersonalDataSheet {
         $municipalityName = $this->lookupLocationName('table_municipality', 'municipality_id', 'municipality_name', $municipalityId);
         $barangayName = $this->lookupLocationName('table_barangay', 'barangay_id', 'barangay_name', $barangayId);
 
-        $houseBlock = $freeAddress;
-        if ($houseBlock === null && $regionName !== null) {
-            $houseBlock = 'Region: ' . $regionName;
-        }
+        $houseBlock = $this->extractSpecificAddressText($freeAddress, $barangayId, $municipalityId, $provinceId);
 
         $this->db->query("
             INSERT INTO person_addresses
@@ -1082,8 +1079,8 @@ class PersonalDataSheet {
         $this->db->bind(':address_type', $addressType);
         $this->db->bind(':house_block_lot_no', $houseBlock);
         $this->db->bind(':barangay', $barangayName);
-        $this->db->bind(':city_municipality', $municipalityName ?? 'N/A');
-        $this->db->bind(':province', $provinceName ?? 'N/A');
+        $this->db->bind(':city_municipality', $municipalityName);
+        $this->db->bind(':province', $provinceName);
         return $this->db->execute();
     }
 
@@ -1095,9 +1092,6 @@ class PersonalDataSheet {
         $this->db->query("SELECT * FROM persons WHERE person_id = :person_id LIMIT 1");
         $this->db->bind(':person_id', $personId);
         $existing = $this->db->single() ?: null;
-        if (!$existing) {
-            return;
-        }
 
         $surname = $this->trimOrNull($data['surname'] ?? null) ?? $this->trimOrNull($existing->surname ?? null) ?? '-';
         $firstName = $this->trimOrNull($data['first_name'] ?? null) ?? $this->trimOrNull($existing->first_name ?? null) ?? '-';
@@ -1192,10 +1186,16 @@ class PersonalDataSheet {
         }
 
         if ($this->hasAnyInput($data, ['res_house_block_lot_no', 'res_street', 'res_subdivision_village', 'res_zip_code', 'res_region_id', 'res_province_id', 'res_municipality_id', 'res_barangay_id', 'residential_address'])) {
+            $resSpecificAddress = $this->extractSpecificAddressText(
+                $data['residential_address'] ?? null,
+                $data['res_barangay_id'] ?? null,
+                $data['res_municipality_id'] ?? null,
+                $data['res_province_id'] ?? null
+            );
             $this->upsertAddressDetailed(
                 $personId,
                 'Residential',
-                $data['res_house_block_lot_no'] ?? ($data['residential_address'] ?? null),
+                $data['res_house_block_lot_no'] ?? $resSpecificAddress,
                 $data['res_street'] ?? null,
                 $data['res_subdivision_village'] ?? null,
                 $data['res_barangay_id'] ?? null,
@@ -1206,10 +1206,16 @@ class PersonalDataSheet {
         }
 
         if ($this->hasAnyInput($data, ['perm_house_block_lot_no', 'perm_street', 'perm_subdivision_village', 'perm_zip_code', 'perm_region_id', 'perm_province_id', 'perm_municipality_id', 'perm_barangay_id', 'permanent_address'])) {
+            $permSpecificAddress = $this->extractSpecificAddressText(
+                $data['permanent_address'] ?? null,
+                $data['perm_barangay_id'] ?? null,
+                $data['perm_municipality_id'] ?? null,
+                $data['perm_province_id'] ?? null
+            );
             $this->upsertAddressDetailed(
                 $personId,
                 'Permanent',
-                $data['perm_house_block_lot_no'] ?? ($data['permanent_address'] ?? null),
+                $data['perm_house_block_lot_no'] ?? $permSpecificAddress,
                 $data['perm_street'] ?? null,
                 $data['perm_subdivision_village'] ?? null,
                 $data['perm_barangay_id'] ?? null,
@@ -1657,13 +1663,13 @@ class PersonalDataSheet {
             VALUES
                 (:person_id, :address_type, :house_block_lot_no, :street, :subdivision_village, :barangay, :city_municipality, :province, :zip_code)
             ON DUPLICATE KEY UPDATE
-                house_block_lot_no = IFNULL(VALUES(house_block_lot_no), house_block_lot_no),
-                street = IFNULL(VALUES(street), street),
-                subdivision_village = IFNULL(VALUES(subdivision_village), subdivision_village),
-                barangay = IFNULL(VALUES(barangay), barangay),
-                city_municipality = IFNULL(VALUES(city_municipality), city_municipality),
-                province = IFNULL(VALUES(province), province),
-                zip_code = IFNULL(VALUES(zip_code), zip_code)
+                house_block_lot_no = VALUES(house_block_lot_no),
+                street = VALUES(street),
+                subdivision_village = VALUES(subdivision_village),
+                barangay = VALUES(barangay),
+                city_municipality = VALUES(city_municipality),
+                province = VALUES(province),
+                zip_code = VALUES(zip_code)
         ");
         $this->db->bind(':person_id', $personId);
         $this->db->bind(':address_type', $addressType);
@@ -1675,6 +1681,50 @@ class PersonalDataSheet {
         $this->db->bind(':province', $province ?? 'N/A');
         $this->db->bind(':zip_code', $this->trimOrNull($zipCode));
         $this->db->execute();
+    }
+
+    private function extractSpecificAddressText($value, $barangayId, $municipalityId, $provinceId): ?string {
+        $text = $this->trimOrNull($value);
+        if ($text === null) {
+            return null;
+        }
+
+        $tokens = array_filter([
+            $this->lookupLocationName('table_barangay', 'barangay_id', 'barangay_name', $barangayId),
+            $this->lookupLocationName('table_municipality', 'municipality_id', 'municipality_name', $municipalityId),
+            $this->lookupLocationName('table_province', 'province_id', 'province_name', $provinceId),
+        ], static function ($token) {
+            return $token !== null && trim((string)$token) !== '';
+        });
+
+        $expandedTokens = [];
+        foreach ($tokens as $token) {
+            $token = trim((string)$token);
+            if ($token === '') {
+                continue;
+            }
+            $expandedTokens[] = $token;
+            $simplified = trim((string)preg_replace('/\s*\([^)]*\)/', '', $token));
+            if ($simplified !== '' && strcasecmp($simplified, $token) !== 0) {
+                $expandedTokens[] = $simplified;
+            }
+        }
+        $tokens = array_values(array_unique($expandedTokens));
+
+        usort($tokens, static function ($a, $b) {
+            return strlen((string)$b) <=> strlen((string)$a);
+        });
+
+        $clean = $text;
+        foreach ($tokens as $token) {
+            $clean = preg_replace('/(^|[\s,])' . preg_quote((string)$token, '/') . '(?=$|[\s,])/iu', '$1', (string)$clean);
+        }
+
+        $clean = preg_replace('/\s*,\s*/', ', ', (string)$clean);
+        $clean = preg_replace('/\s{2,}/', ' ', (string)$clean);
+        $clean = trim((string)$clean, " ,");
+
+        return $clean !== '' ? $clean : null;
     }
 
     private function isTrueSchemaAvailable(): bool {
